@@ -314,7 +314,9 @@ private fun ErrorPage(modifier: Modifier = Modifier, state: Error, onActionPost:
         )
 
         Row(modifier = Modifier) {
-            FilledTonalButton(onClick = { onActionPost(state.action) }) { Text("Retry") }
+            FilledTonalButton(onClick = { onActionPost(state.action) }) {
+                Text(stringResource(R.string.restart))
+            }
             Spacer(Modifier.width(8.dp))
             Button(
                 onClick = {
@@ -719,12 +721,12 @@ fun ConfigurePagePlaylistVariant(
             )
         }
         var expanded by remember { mutableStateOf(false) }
-        ExpandableTitle(expanded = expanded, onClick = { expanded = true }) {
+        ExpandableTitle(expanded = expanded, onClick = { expanded = !expanded }) {
             AdditionalSettings(
                 modifier = Modifier.padding(horizontal = 16.dp),
                 isQuickDownload = false,
                 preference = preferences,
-                selectedType = Audio,
+                selectedType = selectedType,
                 onPreferenceUpdate = {
                     onPreferencesUpdate(DownloadUtil.DownloadPreferences.createFromPreferences())
                 },
@@ -738,7 +740,7 @@ fun ConfigurePagePlaylistVariant(
             useFormatSelection = false,
             onCancel = onDismissRequest,
             onDownload = {
-                onDownload(initialDownloadType)
+                onDownload(selectedType)
                 onDismissRequest()
             },
             onFetchInfo = { throw IllegalStateException() },
@@ -828,7 +830,6 @@ fun ExpandableTitle(
                     .clickable(
                         onClick = onClick,
                         onClickLabel = stringResource(R.string.show_more_actions),
-                        enabled = !expanded,
                     )
                     .padding(top = 12.dp, bottom = 8.dp)
         ) {

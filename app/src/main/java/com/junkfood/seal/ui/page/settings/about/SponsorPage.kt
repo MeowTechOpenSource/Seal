@@ -83,6 +83,7 @@ import com.junkfood.seal.util.ToastUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val TAG = "SponsorPage"
 
@@ -119,28 +120,30 @@ fun SponsorsPage(onNavigateBack: () -> Unit) {
     }
 
     LaunchedEffect(Unit) {
-        launch(Dispatchers.IO) {
-            SHOW_SPONSOR_MSG.updateInt(0)
-            SponsorUtil.getSponsors()
-                .onFailure { Log.e(TAG, "DonatePage: ", it) }
-                .onSuccess {
-                    it.data.viewer.sponsorshipsAsMaintainer.nodes.run {
-                        sponsorList.addAll(
-                            filter { node -> (node.tier?.monthlyPriceInDollars ?: 0) in 5 until 10 }
-                        )
+        val result =
+            withContext(Dispatchers.IO) {
+                SHOW_SPONSOR_MSG.updateInt(0)
+                SponsorUtil.getSponsors()
+            }
+        result
+            .onFailure { Log.e(TAG, "DonatePage: ", it) }
+            .onSuccess {
+                it.data.viewer.sponsorshipsAsMaintainer.nodes.run {
+                    sponsorList.addAll(
+                        filter { node -> (node.tier?.monthlyPriceInDollars ?: 0) in 5 until 10 }
+                    )
 
-                        backerList.addAll(
-                            filter { node ->
-                                (node.tier?.monthlyPriceInDollars ?: 0) in 10 until 25
-                            }
-                        )
+                    backerList.addAll(
+                        filter { node ->
+                            (node.tier?.monthlyPriceInDollars ?: 0) in 10 until 25
+                        }
+                    )
 
-                        supporterList.addAll(
-                            filter { node -> (node.tier?.monthlyPriceInDollars ?: 0) >= 25 }
-                        )
-                    }
+                    supporterList.addAll(
+                        filter { node -> (node.tier?.monthlyPriceInDollars ?: 0) >= 25 }
+                    )
                 }
-        }
+            }
     }
     Scaffold(
         modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -323,7 +326,7 @@ fun SponsorDialog(sponsorShip: SponsorShip, sheetState: SheetState, onDismissReq
             SPONSORS
         } else if (amount in 10 until 25) {
             BACKERS
-        } else if (amount > 25) {
+        } else if (amount >= 25) {
             SUPPORTERS
         } else {
             null

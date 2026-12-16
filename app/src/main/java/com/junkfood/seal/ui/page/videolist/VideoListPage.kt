@@ -143,10 +143,11 @@ fun VideoListPage(viewModel: VideoListViewModel = koinViewModel(), onNavigateBac
     val videoList = if (viewState.isSearching) searchedVideoList else fullVideoList
     val filterSet by viewModel.filterSetFlow.collectAsState(mutableSetOf())
 
+    val topAppBarState = rememberTopAppBarState()
     val scrollBehavior =
         if (fullVideoList.isNotEmpty())
             TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
-                rememberTopAppBarState(),
+                topAppBarState,
                 canScroll = { true },
             )
         else TopAppBarDefaults.pinnedScrollBehavior()
@@ -465,7 +466,10 @@ fun VideoListPage(viewModel: VideoListViewModel = koinViewModel(), onNavigateBac
             }
             for (info in videoList) {
 
-                item(key = info.id, contentType = { info.videoPath.contains(AUDIO_REGEX) }) {
+                item(
+                    key = info.id,
+                    contentType = { Regex(AUDIO_REGEX).containsMatchIn(info.videoPath) },
+                ) {
                     with(info) {
                         AnimatedVisibility(
                             modifier = Modifier,
@@ -516,7 +520,7 @@ fun VideoListPage(viewModel: VideoListViewModel = koinViewModel(), onNavigateBac
     }
 
     if (showBottomSheet) {
-        val isFileAvailable = fileSizeMap[currentVideoInfo.id] != 0L
+        val isFileAvailable = (fileSizeMap[currentVideoInfo.id] ?: 0L) != 0L
         VideoDetailDrawer(
             sheetState = sheetState,
             info = currentVideoInfo,

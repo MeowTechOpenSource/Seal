@@ -64,7 +64,7 @@ object DatabaseUtil {
         infoList.forEach { info -> if (deleteFile) FileUtil.deleteFile(info.videoPath) }
     }
 
-    suspend fun getInfoById(id: Int): DownloadedVideoInfo = dao.getInfoById(id)
+    suspend fun getInfoById(id: Int): DownloadedVideoInfo? = dao.getInfoById(id)
 
     suspend fun deleteInfoById(id: Int) = dao.deleteInfoById(id)
 
@@ -79,34 +79,38 @@ object DatabaseUtil {
         var cnt = 0
         backup.run {
             if (types.contains(BackupType.DownloadHistory)) {
-                val itemList = getDownloadHistory()
+                val existingPaths = getDownloadHistory().map { it.videoPath }.toSet()
 
                 if (!downloadHistory.isNullOrEmpty()) {
                     dao.insertAll(
                         downloadHistory
-                            .filterNot { itemList.contains(it) }
+                            .filterNot { it.videoPath in existingPaths }
+                            .distinctBy { it.videoPath }
                             .map { it.copy(id = 0) }
                             .also { cnt += it.size }
                     )
                 }
             }
             if (types.contains(BackupType.CommandTemplate)) {
-                if (templates != null) {
-                    val templateList = getTemplateList()
+                if (!templates.isNullOrEmpty()) {
+                    val existingTemplates =
+                        getTemplateList().map { it.name to it.template }.toSet()
                     dao.importTemplates(
-                        templateList
-                            .filterNot { templateList.contains(it) }
+                        templates
+                            .filterNot { (it.name to it.template) in existingTemplates }
+                            .distinctBy { it.name to it.template }
                             .map { it.copy(id = 0) }
                             .also { cnt += it.size }
                     )
                 }
             }
             if (types.contains(BackupType.CommandShortcut)) {
-                val shortcutList = getShortcutList()
-                if (shortcuts != null) {
+                if (!shortcuts.isNullOrEmpty()) {
+                    val existingShortcuts = getShortcutList().map { it.option }.toSet()
                     dao.insertAllShortcuts(
                         shortcuts
-                            .filterNot { shortcutList.contains(it) }
+                            .filterNot { it.option in existingShortcuts }
+                            .distinctBy { it.option }
                             .map { it.copy(id = 0) }
                             .also { cnt += it.size }
                     )

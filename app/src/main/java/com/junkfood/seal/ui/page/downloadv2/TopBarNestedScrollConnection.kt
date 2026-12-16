@@ -80,10 +80,11 @@ internal class TopBarNestedScrollConnection(
                 flingAnimationSpec
             ) {
                 val delta = value - lastValue
-                val newOffset = (offset() + delta).coerceIn(0f, maxOffset)
+                val prevOffset = offset()
+                val newOffset = (prevOffset + delta).coerceIn(0f, maxOffset)
 
                 onOffsetUpdate(newOffset)
-                val consumed = abs(newOffset - offset())
+                val consumed = abs(newOffset - prevOffset)
                 lastValue = value
                 remainingVelocity = this.velocity
                 // avoid rounding errors and stop if anything is unconsumed

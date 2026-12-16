@@ -121,7 +121,8 @@ fun TroubleShootingPage(
                         }
                     },
                     onClick = {
-                        scope.launch(Dispatchers.IO) {
+                        if (isUpdating) return@PreferenceItem
+                        scope.launch {
                             runCatching {
                                     isUpdating = true
                                     UpdateUtil.updateYtDlp()
@@ -129,19 +130,15 @@ fun TroubleShootingPage(
                                 }
                                 .onFailure { th ->
                                     th.printStackTrace()
-                                    withContext(Dispatchers.Main) {
-                                        context.makeToast(
-                                            App.context.getString(R.string.yt_dlp_update_fail)
-                                        )
-                                    }
+                                    context.makeToast(
+                                        App.context.getString(R.string.yt_dlp_update_fail)
+                                    )
                                 }
                                 .onSuccess {
-                                    withContext(Dispatchers.Main) {
-                                        context.makeToast(
-                                            context.getString(R.string.yt_dlp_up_to_date) +
-                                                " (${YT_DLP_VERSION.getString()})"
-                                        )
-                                    }
+                                    context.makeToast(
+                                        context.getString(R.string.yt_dlp_up_to_date) +
+                                            " (${YT_DLP_VERSION.getString()})"
+                                    )
                                 }
                             isUpdating = false
                         }

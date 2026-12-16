@@ -29,9 +29,11 @@ data class Task(
     val type: TypeInfo = TypeInfo.URL,
     val preferences: DownloadUtil.DownloadPreferences,
     val id: String = makeId(url, type, preferences),
+    val timeCreated: Long = System.currentTimeMillis(),
 ) : Comparable<Task> {
 
-    val timeCreated: Long = System.currentTimeMillis()
+    fun withPreferences(newPreferences: DownloadUtil.DownloadPreferences): Task =
+        copy(preferences = newPreferences, id = makeId(url, type, newPreferences))
 
     override fun compareTo(other: Task): Int {
         return timeCreated.compareTo(other.timeCreated)
@@ -123,6 +125,8 @@ data class Task(
         @Serializable data object FetchInfo : RestartableAction
 
         @Serializable data object Download : RestartableAction
+
+        @Serializable data object Execute : RestartableAction
     }
 
     @Serializable
@@ -148,9 +152,9 @@ data class Task(
                 val audioOnlyFormats = formats.filter { it.isAudioOnly() }
 
                 return ViewState(
-                    url = info.originalUrl.toString(),
+                    url = info.originalUrl ?: info.webpageUrl ?: "",
                     title = info.title,
-                    uploader = info.uploader ?: info.channel ?: info.uploaderId.toString(),
+                    uploader = info.uploader ?: info.channel ?: info.uploaderId ?: "",
                     extractorKey = info.extractorKey,
                     duration = info.duration?.roundToInt() ?: 0,
                     thumbnailUrl = info.thumbnail.toHttpsUrl(),

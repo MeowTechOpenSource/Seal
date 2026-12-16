@@ -94,9 +94,9 @@ data class Format(
     @SerialName("filesize") val fileSize: Double? = null,
     @SerialName("filesize_approx") val fileSizeApprox: Double? = null,
 ) {
-    fun isAudioOnly(): Boolean = vcodec == null || vcodec == "none"
+    fun isAudioOnly(): Boolean = (vcodec == null || vcodec == "none") && containsAudio()
 
-    fun isVideoOnly(): Boolean = acodec == null || acodec == "none"
+    fun isVideoOnly(): Boolean = (acodec == null || acodec == "none") && containsVideo()
 
     fun containsVideo(): Boolean = vcodec != null && vcodec != "none"
 

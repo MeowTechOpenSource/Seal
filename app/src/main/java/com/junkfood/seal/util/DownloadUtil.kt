@@ -516,7 +516,8 @@ object DownloadUtil {
                     HIGH -> "abr~192"
                     MEDIUM -> "abr~128"
                     LOW -> "abr~64"
-                    else -> ""
+                    ULTRA_LOW -> "abr~32"
+                    else -> "+abr"
                 }
             return@run connectWithDelimiter(format, quality, delimiter = ",")
         }
@@ -726,8 +727,18 @@ object DownloadUtil {
                     }
                     if (useDownloadArchive) {
                         val archiveFile = context.getArchiveFile()
-                        val archiveFileContent = archiveFile.readText()
-                        if (archiveFileContent.contains("${videoInfo.extractor} ${videoInfo.id}")) {
+                        val entryKey =
+                            if (!videoInfo.extractor.isNullOrBlank()) {
+                                "${videoInfo.extractor} ${videoInfo.id}"
+                            } else {
+                                null
+                            }
+                        val alreadyArchived =
+                            entryKey != null &&
+                                archiveFile.useLines { lines ->
+                                    lines.any { it.trim() == entryKey }
+                                }
+                        if (alreadyArchived) {
                             return Result.failure(
                                 YoutubeDLException(
                                     context.getString(R.string.download_archive_error)

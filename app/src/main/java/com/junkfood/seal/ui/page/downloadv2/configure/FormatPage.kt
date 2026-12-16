@@ -130,7 +130,10 @@ fun FormatPage(
     downloader: DownloaderV2 = koinInject(),
     onNavigateBack: () -> Unit = {},
 ) {
-    if (videoInfo.formats.isNullOrEmpty()) return
+    if (videoInfo.formats.isNullOrEmpty()) {
+        LaunchedEffect(Unit) { onNavigateBack() }
+        return
+    }
     val audioOnly = EXTRACT_AUDIO.getBoolean()
     val mergeAudioStream = MERGE_MULTI_AUDIO_STREAM.getBoolean()
     val subtitleLanguageRegex = SUBTITLE_LANGUAGE.getString()
@@ -294,7 +297,10 @@ private fun FormatPageImpl(
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
-    if (videoInfo.formats.isNullOrEmpty()) return
+    if (videoInfo.formats.isNullOrEmpty()) {
+        LaunchedEffect(Unit) { onNavigateBack() }
+        return
+    }
     val videoOnlyFormats =
         videoInfo.formats.filter { it.vcodec != "none" && it.acodec == "none" }.reversed()
     val audioOnlyFormats =
@@ -771,11 +777,16 @@ private fun FormatPageImpl(
             suggestedSubtitles = suggestedSubtitleMap,
             autoCaptions = otherSubtitleMap,
             selectedSubtitles = selectedSubtitles,
+            selectedAutoCaptions = selectedAutoCaptions,
             onDismissRequest = { showSubtitleSelectionDialog = false },
             onConfirm = { subs, autoSubs ->
                 selectedSubtitles.run {
                     clear()
                     addAll(subs)
+                }
+                selectedAutoCaptions.run {
+                    clear()
+                    addAll(autoSubs)
                 }
 
                 showSubtitleSelectionDialog = false
@@ -875,6 +886,7 @@ private fun SubtitleSelectionDialog(
     suggestedSubtitles: Map<String, List<SubtitleFormat>>,
     autoCaptions: Map<String, List<SubtitleFormat>>,
     selectedSubtitles: List<String>,
+    selectedAutoCaptions: List<String> = emptyList(),
     onDismissRequest: () -> Unit = {},
     onConfirm: (subs: List<String>, autoSubs: List<String>) -> Unit = { _, _ -> },
 ) {
@@ -882,12 +894,14 @@ private fun SubtitleSelectionDialog(
     val selectedSubtitles = remember {
         mutableStateListOf<String>().apply { addAll(selectedSubtitles) }
     }
-    val selectedAutoCaptions = remember { mutableStateListOf<String>() }
+    val selectedAutoCaptions = remember {
+        mutableStateListOf<String>().apply { addAll(selectedAutoCaptions) }
+    }
 
     val suggestedSubtitlesFiltered =
         suggestedSubtitles.filterWithSearchText(searchText).sortedWithSelection(selectedSubtitles)
     val autoCaptionsFiltered =
-        autoCaptions.filterWithSearchText(searchText).sortedWithSelection(selectedSubtitles)
+        autoCaptions.filterWithSearchText(searchText).sortedWithSelection(selectedAutoCaptions)
 
     SealDialog(
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
@@ -1022,8 +1036,13 @@ private fun ClickableTextAction(
 }
 
 fun <T : Collection<String>> T.filterWithRegex(subtitleLanguageRegex: String): Set<String> {
-    val regexGroup = subtitleLanguageRegex.split(',')
-    return filter { language -> regexGroup.any { Regex(it).matchEntire(language) != null } }.toSet()
+    val compiledRegexes =
+        subtitleLanguageRegex
+            .split(',')
+            .filter { it.isNotEmpty() }
+            .mapNotNull { runCatching { Regex(it) }.getOrNull() }
+    if (compiledRegexes.isEmpty()) return emptySet()
+    return filter { language -> compiledRegexes.any { it.matchEntire(language) != null } }.toSet()
 }
 
 @OptIn(ExperimentalLayoutApi::class)

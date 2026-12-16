@@ -201,7 +201,9 @@ fun DownloadDirectoryPreferences(onNavigateBack: () -> Unit) {
         ) {
             it?.let { uri ->
                 App.updateDownloadDir(uri, editingDirectory)
-                if (editingDirectory != Directory.SDCARD) {
+                if (editingDirectory == Directory.SDCARD) {
+                    sdcardUri = uri.toString()
+                } else {
                     val path = FileUtil.getRealPath(uri)
                     when (editingDirectory) {
                         Directory.AUDIO -> {
@@ -212,13 +214,11 @@ fun DownloadDirectoryPreferences(onNavigateBack: () -> Unit) {
                             videoDirectoryText = path
                         }
 
-                        Directory.SDCARD -> {
-                            sdcardUri = uri.toString()
-                        }
-
                         Directory.CUSTOM_COMMAND -> {
                             customCommandDirectory = path
                         }
+
+                        Directory.SDCARD -> Unit
                     }
                 }
             }
@@ -527,7 +527,7 @@ fun OutputTemplateDialog(
     SealDialog(
         onDismissRequest = onDismissRequest,
         confirmButton = {
-            ConfirmButton(enabled = error == 0) {
+            ConfirmButton(enabled = selectedItem != 3 || error == 0) {
                 onConfirm(
                     when (selectedItem) {
                         1 -> DownloadUtil.OUTPUT_TEMPLATE_DEFAULT

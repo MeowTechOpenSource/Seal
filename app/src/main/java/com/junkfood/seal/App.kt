@@ -113,14 +113,22 @@ class App : Application() {
 
     private fun startCrashReportActivity(th: Throwable) {
         th.printStackTrace()
-        startActivity(
-            Intent(this, CrashReportActivity::class.java)
-                .setAction("$packageName.error_report")
-                .apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                    putExtra("error_report", getVersionReport() + "\n" + th.stackTraceToString())
-                }
-        )
+        val fullReport = getVersionReport() + "\n" + th.stackTraceToString()
+        val safeReport =
+            if (fullReport.length > 100_000) fullReport.take(100_000) + "\n...[truncated]"
+            else fullReport
+        runCatching {
+            startActivity(
+                Intent(this, CrashReportActivity::class.java)
+                    .setAction("$packageName.error_report")
+                    .apply {
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                        putExtra("error_report", safeReport)
+                    }
+            )
+        }
+        android.os.Process.killProcess(android.os.Process.myPid())
+        kotlin.system.exitProcess(1)
     }
 
     companion object {
@@ -131,32 +139,65 @@ class App : Application() {
         lateinit var connectivityManager: ConnectivityManager
         lateinit var packageInfo: PackageInfo
 
-        var isServiceRunning = false
+        @Volatile var isServiceRunning = false
+        @Volatile private var isServiceBinding = false
+        private val serviceLock = Any()
 
         private val connection =
             object : ServiceConnection {
                 override fun onServiceConnected(className: ComponentName, service: IBinder) {
-                    val binder = service as DownloadService.DownloadServiceBinder
-                    isServiceRunning = true
+                    synchronized(serviceLock) {
+                        isServiceBinding = false
+                        isServiceRunning = true
+                    }
                 }
 
-                override fun onServiceDisconnected(arg0: ComponentName) {}
+                override fun onServiceDisconnected(arg0: ComponentName) {
+                    synchronized(serviceLock) {
+                        isServiceBinding = false
+                        isServiceRunning = false
+                    }
+                }
             }
 
         fun startService() {
-            if (isServiceRunning) return
-            Intent(context.applicationContext, DownloadService::class.java).also { intent ->
-                context.applicationContext.bindService(intent, connection, Context.BIND_AUTO_CREATE)
+            synchronized(serviceLock) {
+                if (isServiceRunning || isServiceBinding) return
+                isServiceBinding = true
             }
+            runCatching {
+                    Intent(context.applicationContext, DownloadService::class.java).also { intent ->
+                        val bound =
+                            context.applicationContext.bindService(
+                                intent,
+                                connection,
+                                Context.BIND_AUTO_CREATE,
+                            )
+                        if (!bound) {
+                            synchronized(serviceLock) { isServiceBinding = false }
+                        }
+                    }
+                }
+                .onFailure {
+                    synchronized(serviceLock) { isServiceBinding = false }
+                    it.printStackTrace()
+                }
         }
 
         fun stopService() {
-            if (!isServiceRunning) return
-            try {
-                isServiceRunning = false
-                context.applicationContext.run { unbindService(connection) }
-            } catch (e: Exception) {
-                e.printStackTrace()
+            val shouldUnbind =
+                synchronized(serviceLock) {
+                    if (!isServiceRunning && !isServiceBinding) return
+                    isServiceRunning = false
+                    isServiceBinding = false
+                    true
+                }
+            if (shouldUnbind) {
+                try {
+                    context.applicationContext.unbindService(connection)
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                }
             }
         }
 
@@ -183,6 +224,7 @@ class App : Application() {
 
                 Directory.CUSTOM_COMMAND -> {
                     val path = FileUtil.getRealPath(uri)
+                    PreferenceUtil.encodeString(COMMAND_DIRECTORY, path)
                 }
 
                 Directory.SDCARD -> {

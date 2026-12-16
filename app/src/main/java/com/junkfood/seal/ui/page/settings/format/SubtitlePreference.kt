@@ -82,13 +82,11 @@ fun SubtitlePreference(onNavigateBack: () -> Unit) {
     val hint by
         remember(sponsorBlock, embedSubtitle) {
             derivedStateOf {
-                StringBuilder()
-                    .apply {
-                        if (sponsorBlock) append(sponsorBlockText)
-                        if (isNotEmpty()) append("\n\n")
-                        if (embedSubtitle) append(embedSubtitleText)
-                    }
-                    .toString()
+                listOfNotNull(
+                        if (sponsorBlock) sponsorBlockText else null,
+                        if (embedSubtitle) embedSubtitleText else null,
+                    )
+                    .joinToString(separator = "\n\n")
             }
         }
 

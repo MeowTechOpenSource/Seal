@@ -3,6 +3,7 @@ package com.junkfood.seal.ui.component
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -38,7 +39,7 @@ fun SealSearchBar(
     val view = LocalView.current
 
     Surface(
-        modifier = modifier.widthIn(360.dp, 720.dp),
+        modifier = modifier.fillMaxWidth().widthIn(max = 720.dp),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {

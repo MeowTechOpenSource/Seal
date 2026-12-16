@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateTo
 import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalOverscrollFactory
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,6 +39,8 @@ import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FloatingActionButton
@@ -91,6 +94,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.junkfood.seal.R
 import com.junkfood.seal.download.DownloaderV2
 import com.junkfood.seal.download.Task
+import com.junkfood.seal.download.Task.DownloadState
 import com.junkfood.seal.download.Task.DownloadState.Canceled
 import com.junkfood.seal.download.Task.DownloadState.Completed
 import com.junkfood.seal.download.Task.DownloadState.Error
@@ -236,10 +240,10 @@ fun DownloadPageV2(
                 }
             }
             is UiAction.OpenThumbnailURL -> {
-                uriHandler.openUri(action.url)
+                runCatching { uriHandler.openUri(action.url) }
             }
             is UiAction.OpenVideoURL -> {
-                uriHandler.openUri(action.url)
+                runCatching { uriHandler.openUri(action.url) }
             }
             is UiAction.ShareFile -> {
                 val shareTitle = context.getString(R.string.share)
@@ -263,6 +267,7 @@ fun DownloadPageV2(
 
     LaunchedEffect(sheetValue) {
         if (sheetValue == DownloadDialogViewModel.SheetValue.Expanded) {
+            preferences = DownloadUtil.DownloadPreferences.createFromPreferences()
             showDialog = true
         } else {
             launch { sheetState.hide() }.invokeOnCompletion { showDialog = false }
@@ -344,7 +349,7 @@ fun DownloadPageImplV2(
 
     LaunchedEffect(selectedTask, taskDownloadStateMap.size) {
         if (!taskDownloadStateMap.contains(selectedTask)) {
-            selectedTask == null
+            selectedTask = null
         }
     }
 
@@ -360,7 +365,7 @@ fun DownloadPageImplV2(
                 if (windowWidthSizeClass != WindowWidthSizeClass.Compact) 0f
                 else HeaderSpacingDp.dp.toPx()
             }
-        var headerOffset by remember { mutableFloatStateOf(spacerHeight) }
+        var headerOffset by remember(spacerHeight) { mutableFloatStateOf(spacerHeight) }
         var isGridView by rememberSaveable { mutableStateOf(true) }
 
         Column(
@@ -440,14 +445,70 @@ fun DownloadPageImplV2(
                                 filteredMap.count {
                                     !it.value.viewState.videoFormats.isNullOrEmpty()
                                 }
-                            SubHeader(
-                                modifier = Modifier,
-                                videoCount = videoCount,
-                                audioCount = filteredMap.size - videoCount,
-                                isGridView = isGridView,
-                                onToggleView = { isGridView = !isGridView },
-                                onShowMenu = { context.makeToast("Not implemented yet!") },
-                            )
+                            var showSubHeaderMenu by remember { mutableStateOf(false) }
+                            Box {
+                                SubHeader(
+                                    modifier = Modifier,
+                                    videoCount = videoCount,
+                                    audioCount = filteredMap.size - videoCount,
+                                    isGridView = isGridView,
+                                    onToggleView = { isGridView = !isGridView },
+                                    onShowMenu = { showSubHeaderMenu = true },
+                                )
+                                DropdownMenu(
+                                    expanded = showSubHeaderMenu,
+                                    onDismissRequest = { showSubHeaderMenu = false },
+                                ) {
+                                    val hasCompleted =
+                                        filteredMap.any { it.value.downloadState is Completed }
+                                    val hasRestartable =
+                                        filteredMap.any {
+                                            it.value.downloadState is DownloadState.Restartable
+                                        }
+                                    val hasCancelable =
+                                        filteredMap.any {
+                                            it.value.downloadState is DownloadState.Cancelable
+                                        }
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.remove)) },
+                                        enabled = hasCompleted,
+                                        onClick = {
+                                            showSubHeaderMenu = false
+                                            filteredMap.keys
+                                                .filter {
+                                                    filteredMap[it]?.downloadState is Completed
+                                                }
+                                                .forEach { onActionPost(it, UiAction.Delete) }
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.restart)) },
+                                        enabled = hasRestartable,
+                                        onClick = {
+                                            showSubHeaderMenu = false
+                                            filteredMap.keys
+                                                .filter {
+                                                    filteredMap[it]?.downloadState is
+                                                        DownloadState.Restartable
+                                                }
+                                                .forEach { onActionPost(it, UiAction.Resume) }
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.cancel)) },
+                                        enabled = hasCancelable,
+                                        onClick = {
+                                            showSubHeaderMenu = false
+                                            filteredMap.keys
+                                                .filter {
+                                                    filteredMap[it]?.downloadState is
+                                                        DownloadState.Cancelable
+                                                }
+                                                .forEach { onActionPost(it, UiAction.Cancel) }
+                                        },
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -487,7 +548,10 @@ fun DownloadPageImplV2(
                             span = { GridItemSpan(maxLineSpan) },
                         ) { (task, state) ->
                             VideoListItem(
-                                modifier = Modifier.padding(bottom = 16.dp),
+                                modifier =
+                                    Modifier.padding(bottom = 16.dp).clickable {
+                                        showActionSheet(task)
+                                    },
                                 viewState = state.viewState,
                                 stateIndicator = {
                                     ListItemStateText(

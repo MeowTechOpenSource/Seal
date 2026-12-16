@@ -77,8 +77,8 @@ fun TemplateEditPage(onDismissRequest: () -> Unit, templateId: Int) {
         PreferenceUtil.templateListStateFlow.collectAsState().value.find { it.id == templateId }
             ?: CommandTemplate(0, "", "")
 
-    var templateText by remember { mutableStateOf(commandTemplate.template) }
-    var templateName by remember { mutableStateOf(commandTemplate.name) }
+    var templateText by remember(commandTemplate) { mutableStateOf(commandTemplate.template) }
+    var templateName by remember(commandTemplate) { mutableStateOf(commandTemplate.name) }
     val focusManager = LocalFocusManager.current
     val softwareKeyboardController = LocalSoftwareKeyboardController.current
     var isEditingShortcuts by remember { mutableStateOf(false) }

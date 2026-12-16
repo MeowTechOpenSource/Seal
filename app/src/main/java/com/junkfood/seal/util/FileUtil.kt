@@ -19,7 +19,7 @@ import java.util.UUID
 import okhttp3.internal.closeQuietly
 
 const val AUDIO_REGEX = "(mp3|aac|opus|m4a)$"
-const val THUMBNAIL_REGEX = "\\.(jpg|png)$"
+const val THUMBNAIL_REGEX = "\\.(jpg|png|webp)$"
 const val SUBTITLE_REGEX = "\\.(lrc|vtt|srt|ass|json3|srv.|ttml)$"
 private const val PRIVATE_DIRECTORY_SUFFIX = ".Seal"
 
@@ -150,19 +150,19 @@ object FileUtil {
                             destDir,
                             mimeType,
                             it.name,
-                        ) ?: return@forEach
+                        ) ?: throw IllegalStateException("Failed to create document for ${it.name}")
 
-                    val inputStream = it.inputStream()
                     val outputStream =
-                        context.contentResolver.openOutputStream(destUri) ?: return@forEach
-                    inputStream.copyTo(outputStream)
-                    inputStream.closeQuietly()
-                    outputStream.closeQuietly()
+                        context.contentResolver.openOutputStream(destUri)
+                            ?: throw IllegalStateException("Failed to open output stream for $destUri")
+                    it.inputStream().use { input ->
+                        outputStream.use { output -> input.copyTo(output) }
+                    }
                     uriList.add(destUri.toString())
                 }
                 uriList
             }
-        tempPath.deleteRecursively()
+            .onSuccess { tempPath.deleteRecursively() }
         return res
     }
 

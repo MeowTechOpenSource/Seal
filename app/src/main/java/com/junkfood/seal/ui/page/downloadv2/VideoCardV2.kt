@@ -314,7 +314,8 @@ private fun ListItemImage(modifier: Modifier = Modifier, thumbnailModel: Any? = 
         AsyncImageImpl(
             model = thumbnailModel,
             modifier =
-                Modifier.width(160.dp)
+                modifier
+                    .width(160.dp)
                     .aspectRatio(16f / 9f, matchHeightConstraintsFirst = true)
                     .clip(MaterialTheme.shapes.extraSmall),
             contentScale = ContentScale.Crop,
@@ -459,11 +460,15 @@ fun ListItemStateText(
                 }
                 is Running -> {
                     val progress = downloadState.progress
-                    CircularProgressIndicator(
-                        progress = { progress },
-                        modifier = sizeModifier,
-                        strokeWidth = 2.5.dp,
-                    )
+                    if (progress < 0f) {
+                        CircularProgressIndicator(modifier = sizeModifier, strokeWidth = 2.5.dp)
+                    } else {
+                        CircularProgressIndicator(
+                            progress = { progress },
+                            modifier = sizeModifier,
+                            strokeWidth = 2.5.dp,
+                        )
+                    }
                 }
             }
 
@@ -563,7 +568,7 @@ private fun ResumeButton(
                 .size(IconButtonSize)
                 .clip(CircleShape)
                 .drawBehind { drawCircle(background) }
-                .clickable(onClickLabel = stringResource(R.string.cancel), onClick = onClick)
+                .clickable(onClickLabel = stringResource(R.string.restart), onClick = onClick)
     ) {
         if (progress != null) {
             CircularProgressIndicator(
@@ -593,7 +598,7 @@ fun RestartButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
                 .size(IconButtonSize)
                 .clip(CircleShape)
                 .drawBehind { drawCircle(background) }
-                .clickable(onClickLabel = stringResource(R.string.cancel), onClick = onClick)
+                .clickable(onClickLabel = stringResource(R.string.restart), onClick = onClick)
     ) {
         Icon(
             imageVector = Icons.Rounded.RestartAlt,
@@ -639,7 +644,7 @@ private fun ProgressButton(modifier: Modifier = Modifier, progress: Float, onCli
                 .size(IconButtonSize)
                 .clip(CircleShape)
                 .drawBehind { drawCircle(background) }
-                .clickable(onClickLabel = stringResource(R.string.cancel), onClick = onClick)
+                .clickable(onClickLabel = stringResource(R.string.restart), onClick = onClick)
     ) {
         if (progress < 0) {
             CircularProgressIndicator(

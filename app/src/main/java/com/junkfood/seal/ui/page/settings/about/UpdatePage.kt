@@ -43,6 +43,7 @@ import com.junkfood.seal.ui.component.PreferenceSingleChoiceItem
 import com.junkfood.seal.ui.component.PreferenceSubtitle
 import com.junkfood.seal.ui.component.PreferenceSwitchWithContainer
 import com.junkfood.seal.ui.page.UpdateDialog
+import com.junkfood.seal.util.makeToast
 import com.junkfood.seal.util.AUTO_UPDATE
 import com.junkfood.seal.util.PRE_RELEASE
 import com.junkfood.seal.util.PreferenceUtil
@@ -142,22 +143,22 @@ fun UpdatePage(onNavigateBack: () -> Unit) {
                                 scope.launch {
                                     runCatching {
                                             isLoading = true
-                                            withContext(Dispatchers.IO) {
-                                                UpdateUtil.checkForUpdate()?.let {
-                                                    release = it
-                                                    showUpdateDialog = true
+                                            val fetched =
+                                                withContext(Dispatchers.IO) {
+                                                    UpdateUtil.checkForUpdate()
                                                 }
-                                                    ?: ToastUtil.makeToastSuspend(
-                                                        context.getString(R.string.app_up_to_date)
-                                                    )
+                                            if (fetched != null) {
+                                                release = fetched
+                                                showUpdateDialog = true
+                                            } else {
+                                                context.makeToast(R.string.app_up_to_date)
                                             }
                                             isLoading = false
                                         }
                                         .onFailure {
                                             it.printStackTrace()
-                                            ToastUtil.makeToastSuspend(
-                                                context.getString(R.string.app_update_failed)
-                                            )
+                                            isLoading = false
+                                            context.makeToast(R.string.app_update_failed)
                                             isLoading = false
                                         }
                                 }

@@ -134,7 +134,8 @@ fun AppearancePreferences(onNavigateBack: () -> Unit, onNavigateTo: (String) -> 
                 val pagerState =
                     rememberPagerState(
                         initialPage =
-                            if (LocalPaletteStyleIndex.current == STYLE_MONOCHROME) pageCount
+                            if (LocalPaletteStyleIndex.current == STYLE_MONOCHROME)
+                                (pageCount - 1).coerceAtLeast(0)
                             else
                                 ColorList.indexOf(Color(LocalSeedColor.current)).run {
                                     if (this == -1) 0 else this
@@ -144,7 +145,7 @@ fun AppearancePreferences(onNavigateBack: () -> Unit, onNavigateTo: (String) -> 
                     }
 
                 HorizontalPager(
-                    modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
+                    modifier = Modifier.fillMaxWidth(),
                     state = pagerState,
                     contentPadding = PaddingValues(horizontal = 12.dp),
                 ) { page ->
@@ -239,7 +240,8 @@ fun RowScope.ColorButton(
     index: Int = 0,
     tonalStyle: PaletteStyle = PaletteStyle.TonalSpot,
 ) {
-    val tonalPalettes by remember { mutableStateOf(color.toTonalPalettes(tonalStyle)) }
+    val tonalPalettes by
+        remember(color, tonalStyle) { mutableStateOf(color.toTonalPalettes(tonalStyle)) }
     val isSelect =
         !LocalDynamicColorSwitch.current &&
             LocalSeedColor.current == color.toArgb() &&

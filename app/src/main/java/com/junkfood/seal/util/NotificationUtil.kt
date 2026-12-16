@@ -85,7 +85,7 @@ object NotificationUtil {
                             context.applicationContext,
                             notificationId,
                             this,
-                            PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE,
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                         )
                     }
             }
@@ -131,6 +131,7 @@ object NotificationUtil {
         title: String? = null,
         text: String? = null,
     ) {
+        if (!NOTIFICATION.getBoolean()) return
         //        notificationManager.cancel(notificationId)
         val builder =
             NotificationCompat.Builder(context, CHANNEL_ID)
@@ -159,6 +160,7 @@ object NotificationUtil {
     }
 
     fun updateServiceNotificationForPlaylist(index: Int, itemCount: Int) {
+        if (!::serviceNotification.isInitialized) return
         serviceNotification =
             NotificationCompat.Builder(context, serviceNotification)
                 .setContentTitle(context.getString(R.string.service_title) + " ($index/$itemCount)")

@@ -7,7 +7,9 @@ import com.junkfood.seal.database.objects.CommandTemplate
 import com.junkfood.seal.database.objects.DownloadedVideoInfo
 import com.junkfood.seal.database.objects.OptionShortcut
 import com.junkfood.seal.util.DatabaseUtil
+import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Locale
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -43,12 +45,13 @@ object BackupUtil {
     }
 
     fun getDownloadHistoryExportFilename(context: Context): String {
+        val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
         return listOf(
                 context.getString(R.string.app_name),
-                App.packageInfo.versionName.toString(),
-                Date().toString(),
+                App.packageInfo.versionName ?: "2.0.0",
+                "$timestamp.json",
             )
-            .joinToString(separator = "-") { it }
+            .joinToString(separator = "-")
     }
 
     enum class BackupDestination {

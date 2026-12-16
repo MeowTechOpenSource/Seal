@@ -8,6 +8,7 @@ import com.junkfood.seal.util.Format
 import com.junkfood.seal.util.PlaylistResult
 import com.junkfood.seal.util.VideoClip
 import com.junkfood.seal.util.VideoInfo
+import com.junkfood.seal.util.toHttpsUrl
 import kotlin.math.roundToInt
 
 object TaskFactory {
@@ -68,7 +69,8 @@ object TaskFactory {
                     }
                 }
 
-        val task = Task(url = info.originalUrl.toString(), preferences = preferences)
+        val taskUrl = info.originalUrl ?: info.webpageUrl ?: ""
+        val task = Task(url = taskUrl, preferences = preferences)
         val state =
             Task.State(
                 downloadState = ReadyWithInfo,
@@ -89,8 +91,9 @@ object TaskFactory {
         playlistResult: PlaylistResult,
         preferences: DownloadPreferences,
     ): List<TaskWithState> {
-        checkNotNull(playlistResult.entries)
-        val indexEntryMap = indexList.associateWith { index -> playlistResult.entries[index - 1] }
+        val entries = playlistResult.entries ?: return emptyList()
+        val indexEntryMap =
+            indexList.mapNotNull { index -> entries.getOrNull(index - 1)?.let { index to it } }
 
         val taskList =
             indexEntryMap.map { (index, entry) ->
@@ -100,7 +103,7 @@ object TaskFactory {
                         title = entry.title ?: "${playlistResult.title} - $index",
                         duration = entry.duration?.roundToInt() ?: 0,
                         uploader = entry.uploader ?: entry.channel ?: playlistResult.channel ?: "",
-                        thumbnailUrl = (entry.thumbnails?.lastOrNull()?.url) ?: "",
+                        thumbnailUrl = (entry.thumbnails?.lastOrNull()?.url).toHttpsUrl(),
                     )
                 val task = Task(url = playlistUrl, preferences = preferences, type = Task.TypeInfo.Playlist(index))
                 val state =

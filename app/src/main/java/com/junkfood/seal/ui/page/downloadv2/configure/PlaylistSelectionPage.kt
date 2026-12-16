@@ -151,7 +151,7 @@ fun PlaylistSelectionPage(
                 onDownload = {
                     val preferences = preferences.copy(extractAudio = it == Audio)
                     taskList
-                        .map { it.copy(task = it.task.copy(preferences = preferences)) }
+                        .map { it.copy(task = it.task.withPreferences(preferences)) }
                         .forEach(downloader::enqueue)
                     onDismissConfigurationSheet()
                     onBack()
@@ -270,7 +270,7 @@ fun PlaylistSelectionPageImpl(
                             onConfirmSelection(
                                 TaskFactory.createWithPlaylistResult(
                                     playlistUrl =
-                                        result.originalUrl ?: result.webpageUrl.toString(),
+                                        result.originalUrl ?: result.webpageUrl ?: "",
                                     indexList = selectedItems,
                                     playlistResult = result,
                                     preferences = DownloadUtil.DownloadPreferences.EMPTY,

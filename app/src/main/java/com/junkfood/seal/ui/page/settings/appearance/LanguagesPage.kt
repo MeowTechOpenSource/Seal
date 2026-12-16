@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -58,7 +59,8 @@ import java.util.Locale
 
 @Composable
 fun LanguagePage(onNavigateBack: () -> Unit = {}) {
-    val selectedLocale by remember { mutableStateOf(Locale.getDefault()) }
+    val isFollowingSystem = AppCompatDelegate.getApplicationLocales().isEmpty
+    var selectedLocale by remember { mutableStateOf(Locale.getDefault()) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val intent =
@@ -75,7 +77,7 @@ fun LanguagePage(onNavigateBack: () -> Unit = {}) {
         val defaultLocaleListCompat = LocaleListCompat.getDefault()
         val mLocaleSet = mutableSetOf<Locale>()
 
-        for (index in 0..defaultLocaleListCompat.size()) {
+        for (index in 0 until defaultLocaleListCompat.size()) {
             val locale = defaultLocaleListCompat[index]
             if (locale != null) {
                 mLocaleSet.add(locale)
@@ -92,15 +94,24 @@ fun LanguagePage(onNavigateBack: () -> Unit = {}) {
             val localeSet = mutableSetOf<Locale>()
 
             preferredLocales.forEach { desired ->
-                val matchedLocale =
+                val exactMatch =
                     supportedLocales.firstOrNull { supported ->
+                        supported.language == desired.language &&
+                            supported.country == desired.country &&
+                            (supported.script == desired.script || desired.script.isEmpty())
+                    }
+                if (exactMatch != null) {
+                    localeSet.add(exactMatch)
+                }
+                supportedLocales.forEach { supported ->
+                    if (
                         LocaleListCompat.matchesLanguageAndScript(
                             /* supported = */ desired,
                             /* desired = */ supported,
                         )
+                    ) {
+                        localeSet.add(supported)
                     }
-                if (matchedLocale != null) {
-                    localeSet.add(matchedLocale)
                 }
             }
 
@@ -127,8 +138,10 @@ fun LanguagePage(onNavigateBack: () -> Unit = {}) {
                 context.startActivity(intent)
             }
         },
+        isFollowingSystem = isFollowingSystem,
         selectedLocale = selectedLocale,
     ) {
+        if (it != null) selectedLocale = it
         PreferenceUtil.saveLocalePreference(it)
         setLanguage(it)
     }
@@ -142,6 +155,7 @@ private fun LanguagePageImpl(
     otherLocales: Set<Locale>,
     isSystemLocaleSettingsAvailable: Boolean = false,
     onNavigateToSystemLocaleSettings: () -> Unit,
+    isFollowingSystem: Boolean = false,
     selectedLocale: Locale,
     onLanguageSelected: (Locale?) -> Unit = {},
 ) {
@@ -175,29 +189,24 @@ private fun LanguagePageImpl(
                     }
                 }
 
-                if (suggestedLocales.isNotEmpty()) {
+                item { PreferenceSubtitle(text = stringResource(id = R.string.suggested)) }
 
-                    item { PreferenceSubtitle(text = stringResource(id = R.string.suggested)) }
-
-                    if (!suggestedLocales.contains(Locale.getDefault())) {
-                        item {
-                            PreferenceSingleChoiceItem(
-                                text = stringResource(id = R.string.follow_system),
-                                selected = !suggestedLocales.contains(selectedLocale),
-                            ) {
-                                onLanguageSelected(null)
-                            }
-                        }
+                item {
+                    PreferenceSingleChoiceItem(
+                        text = stringResource(id = R.string.follow_system),
+                        selected = isFollowingSystem,
+                    ) {
+                        onLanguageSelected(null)
                     }
+                }
 
-                    for (locale in suggestedLocales) {
-                        item {
-                            PreferenceSingleChoiceItem(
-                                text = locale.toDisplayName(),
-                                selected = selectedLocale == locale,
-                            ) {
-                                onLanguageSelected(locale)
-                            }
+                for (locale in suggestedLocales) {
+                    item {
+                        PreferenceSingleChoiceItem(
+                            text = locale.toDisplayName(),
+                            selected = !isFollowingSystem && selectedLocale == locale,
+                        ) {
+                            onLanguageSelected(locale)
                         }
                     }
                 }
@@ -208,7 +217,7 @@ private fun LanguagePageImpl(
                     item {
                         PreferenceSingleChoiceItem(
                             text = locale.toDisplayName(),
-                            selected = selectedLocale == locale,
+                            selected = !isFollowingSystem && selectedLocale == locale,
                         ) {
                             onLanguageSelected(locale)
                         }

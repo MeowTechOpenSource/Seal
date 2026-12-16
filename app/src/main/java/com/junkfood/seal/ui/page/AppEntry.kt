@@ -97,9 +97,11 @@ fun AppEntry(dialogViewModel: DownloadDialogViewModel) {
         }
     }
 
-    if (sheetState is DownloadDialogViewModel.SheetState.Configure) {
-        if (navController.currentDestination?.route != Route.HOME) {
-            navController.popBackStack(route = Route.HOME, inclusive = false, saveState = true)
+    LaunchedEffect(sheetState) {
+        if (sheetState is DownloadDialogViewModel.SheetState.Configure) {
+            if (navController.currentDestination?.route != Route.HOME) {
+                navController.popBackStack(route = Route.HOME, inclusive = false, saveState = true)
+            }
         }
     }
 
@@ -122,7 +124,10 @@ fun AppEntry(dialogViewModel: DownloadDialogViewModel) {
             gesturesEnabled = currentRoute == Route.HOME,
             onDismissRequest = { drawerState.close() },
             onNavigateToRoute = {
-                if (currentRoute != it) {
+                val isSameSettings =
+                    (it == Route.SETTINGS || it == Route.SETTINGS_PAGE) &&
+                        currentRoute == Route.SETTINGS_PAGE
+                if (currentRoute != it && !isSameSettings) {
                     navController.navigate(it) {
                         launchSingleTop = true
                         popUpTo(route = Route.HOME)
@@ -131,7 +136,7 @@ fun AppEntry(dialogViewModel: DownloadDialogViewModel) {
             },
             footer = {
                 Text(
-                    appName + "\n" + versionReport + "\n" + currentRoute,
+                    appName + "\n" + versionReport,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 12.dp),
@@ -190,9 +195,6 @@ fun NavGraphBuilder.settingsGraph(
     cookiesViewModel: CookiesViewModel,
 ) {
     navigation(startDestination = Route.SETTINGS_PAGE, route = Route.SETTINGS) {
-        animatedComposable(Route.DOWNLOAD_DIRECTORY) {
-            DownloadDirectoryPreferences(onNavigateBack)
-        }
         animatedComposable(Route.SETTINGS_PAGE) {
             SettingsPage(onNavigateBack = onNavigateBack, onNavigateTo = onNavigateTo)
         }

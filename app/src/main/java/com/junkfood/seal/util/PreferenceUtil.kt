@@ -358,7 +358,14 @@ object PreferenceUtil {
                 delay(100)
             }
         }
-        return template ?: throw NoSuchElementException()
+        return template
+            ?: templateListStateFlow.value.firstOrNull()
+            ?: runBlocking { DatabaseUtil.getTemplateList().firstOrNull() }
+            ?: CommandTemplate(
+                id = 0,
+                name = context.getString(R.string.custom_command_template),
+                template = TEMPLATE_EXAMPLE,
+            )
     }
 
     suspend fun initializeTemplateSample() {

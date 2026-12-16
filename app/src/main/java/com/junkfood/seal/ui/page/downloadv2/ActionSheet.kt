@@ -340,8 +340,9 @@ fun LazyListScope.ActionButtons(
         }
     }
     item(key = "OpenVideoURLButton") {
+        val targetUrl = viewState.url.ifBlank { task.url }
         OpenVideoURLButton(modifier = Modifier.animateItem()) {
-            onActionPost(task, UiAction.OpenVideoURL(viewState.url))
+            onActionPost(task, UiAction.OpenVideoURL(targetUrl))
         }
     }
     if (!viewState.thumbnailUrl.isNullOrEmpty()) {
@@ -460,7 +461,8 @@ fun ActionSheetInfo(modifier: Modifier = Modifier, task: Task, viewState: ViewSt
                 val bitRateText = fmt.vbr.toBitrateText()
                 val codecText = fmt.vcodec?.substringBefore(delimiter = ".") ?: ""
 
-                val title = "${stringResource(R.string.video)} #$index: ${fmt.formatNote}"
+                val note = fmt.formatNote?.takeIf { it.isNotBlank() }?.let { ": $it" } ?: ""
+                val title = "${stringResource(R.string.video)} #$index$note"
                 val details =
                     listOf(codecText, fmt.resolution, bitRateText, fileSizeText)
                         .filterNot { it.isNullOrBlank() }
@@ -488,7 +490,8 @@ fun ActionSheetInfo(modifier: Modifier = Modifier, task: Task, viewState: ViewSt
                 val bitRateText = fmt.abr.toBitrateText()
                 val codecText = fmt.acodec?.substringBefore(delimiter = ".") ?: ""
 
-                val title = "${stringResource(R.string.audio)} #$index: ${fmt.formatNote}"
+                val note = fmt.formatNote?.takeIf { it.isNotBlank() }?.let { ": $it" } ?: ""
+                val title = "${stringResource(R.string.audio)} #$index$note"
                 val details =
                     listOf(codecText, bitRateText, fileSizeText)
                         .filterNot { it.isBlank() }

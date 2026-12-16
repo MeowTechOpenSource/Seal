@@ -95,7 +95,10 @@ fun InputUrlPage(
         }
     }
 
-    LaunchedEffect(config) { savedLinks.addAll(config.savedLinks) }
+    LaunchedEffect(config.savedLinks) {
+        savedLinks.clear()
+        savedLinks.addAll(config.savedLinks)
+    }
 
     InputUrlPageImpl(
         modifier = modifier,
@@ -106,7 +109,7 @@ fun InputUrlPage(
         onActionPost = onActionPost,
     )
 
-    DisposableEffect(Unit) {
+    DisposableEffect(config) {
         onDispose { onConfigUpdate(config.copy(savedLinks = savedLinks.toSet())) }
     }
 }
@@ -256,8 +259,9 @@ private fun InputUrlPageImpl(
             FilledButtonWithIcon(
                 icon = Icons.AutoMirrored.Outlined.ArrowForward,
                 text = stringResource(R.string.proceed),
+                enabled = url.isNotBlank(),
             ) {
-                onActionPost(Action.ProceedWithURLs(listOf(url)))
+                onActionPost(Action.ProceedWithURLs(listOf(url.trim())))
             }
         }
     }
@@ -460,7 +464,7 @@ private fun SavedUrlDialogImpl(
     onDismissRequest: () -> Unit,
 ) {
     if (urls.isEmpty()) {
-        onDismissRequest()
+        LaunchedEffect(Unit) { onDismissRequest() }
     }
     var selectedUrl: String? by remember(urls.size) { mutableStateOf(null) }
     val hapticFeedback = LocalHapticFeedback.current
@@ -477,7 +481,10 @@ private fun SavedUrlDialogImpl(
                 text = stringResource(R.string.proceed),
                 enabled = selectedUrl != null,
             ) {
-                onActionPost(Action.ProceedWithURLs(listOf(selectedUrl!!)))
+                selectedUrl?.let {
+                    onActionPost(Action.ProceedWithURLs(listOf(it)))
+                    onDismissRequest()
+                }
             }
         },
         text = {

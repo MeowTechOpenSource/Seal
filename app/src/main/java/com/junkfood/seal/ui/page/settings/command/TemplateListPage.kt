@@ -214,10 +214,11 @@ fun TemplateListPage(onNavigateBack: () -> Unit, onNavigateToEditPage: (Int) -> 
         },
         bottomBar = {
             val checkBoxState =
-                remember(isMultiSelectEnabled, selectedTemplates.size) {
-                    when (selectedTemplates.size) {
-                        templates.size -> ToggleableState.On
-                        in 1 until templates.size -> ToggleableState.Indeterminate
+                remember(isMultiSelectEnabled, selectedTemplates.size, templates.size) {
+                    when {
+                        templates.isNotEmpty() && selectedTemplates.size == templates.size ->
+                            ToggleableState.On
+                        selectedTemplates.isNotEmpty() -> ToggleableState.Indeterminate
                         else -> ToggleableState.Off
                     }
                 }

@@ -26,7 +26,7 @@ interface VideoInfoDao {
     suspend fun getDownloadHistory(): List<DownloadedVideoInfo>
 
     @Query("select * from DownloadedVideoInfo where id=:id")
-    suspend fun getInfoById(id: Int): DownloadedVideoInfo
+    suspend fun getInfoById(id: Int): DownloadedVideoInfo?
 
     @Query("DELETE FROM DownloadedVideoInfo WHERE id = :id") suspend fun deleteInfoById(id: Int)
 
@@ -63,7 +63,7 @@ interface VideoInfoDao {
     @Delete suspend fun deleteTemplate(template: CommandTemplate)
 
     @Query("SELECT * FROM CommandTemplate where id = :id")
-    suspend fun getTemplateById(id: Int): CommandTemplate
+    suspend fun getTemplateById(id: Int): CommandTemplate?
 
     @Query("select * from CookieProfile where id=:id")
     suspend fun getCookieById(id: Int): CookieProfile?

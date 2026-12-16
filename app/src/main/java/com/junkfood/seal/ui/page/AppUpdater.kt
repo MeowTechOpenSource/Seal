@@ -20,6 +20,7 @@ import com.junkfood.seal.R
 import com.junkfood.seal.util.PreferenceUtil
 import com.junkfood.seal.util.ToastUtil
 import com.junkfood.seal.util.UpdateUtil
+import com.junkfood.seal.util.makeToast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -35,8 +36,8 @@ fun AppUpdater() {
         mutableStateOf(UpdateUtil.DownloadStatus.NotYet as UpdateUtil.DownloadStatus)
     }
     val scope = rememberCoroutineScope()
-    var updateJob: Job? = null
-    var release by remember { mutableStateOf(UpdateUtil.Release()) }
+    var updateJob by remember { mutableStateOf<Job?>(null) }
+    var release by remember { mutableStateOf<UpdateUtil.Release?>(null) }
     val settings =
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             UpdateUtil.installLatestApk()
@@ -64,30 +65,32 @@ fun AppUpdater() {
             !PreferenceUtil.isNetworkAvailableForDownload() || !PreferenceUtil.isAutoUpdateEnabled()
         )
             return@LaunchedEffect
-        withContext(Dispatchers.IO) {
-            runCatching {
-                    UpdateUtil.checkForUpdate()?.let {
-                        release = it
-                        showUpdateDialog = true
-                    }
-                }
-                .onFailure { it.printStackTrace() }
+        val fetchedRelease =
+            withContext(Dispatchers.IO) {
+                runCatching { UpdateUtil.checkForUpdate() }
+                    .onFailure { it.printStackTrace() }
+                    .getOrNull()
+            }
+        if (fetchedRelease != null) {
+            release = fetchedRelease
+            showUpdateDialog = true
         }
     }
 
-    if (showUpdateDialog) {
+    val activeRelease = release
+    if (showUpdateDialog && activeRelease != null) {
         UpdateDialogImpl(
             onDismissRequest = {
                 showUpdateDialog = false
                 updateJob?.cancel()
             },
-            title = release.name.toString(),
+            title = activeRelease.name.orEmpty(),
             onConfirmUpdate = {
                 updateJob =
-                    scope.launch(Dispatchers.IO) {
+                    scope.launch {
                         runCatching {
-                                UpdateUtil.downloadApk(release = release).collect { downloadStatus
-                                    ->
+                                UpdateUtil.downloadApk(release = activeRelease).collect {
+                                    downloadStatus ->
                                     currentDownloadStatus = downloadStatus
                                     if (downloadStatus is UpdateUtil.DownloadStatus.Finished) {
                                         launcher.launch(
@@ -99,14 +102,11 @@ fun AppUpdater() {
                             .onFailure {
                                 it.printStackTrace()
                                 currentDownloadStatus = UpdateUtil.DownloadStatus.NotYet
-                                ToastUtil.makeToastSuspend(
-                                    context.getString(R.string.app_update_failed)
-                                )
-                                return@launch
+                                context.makeToast(R.string.app_update_failed)
                             }
                     }
             },
-            releaseNote = release.body.toString(),
+            releaseNote = activeRelease.body.orEmpty(),
             downloadStatus = currentDownloadStatus,
         )
     }

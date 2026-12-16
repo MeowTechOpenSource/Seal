@@ -78,7 +78,7 @@ fun UpdateDialogImpl(
     downloadStatus: UpdateUtil.DownloadStatus,
 ) {
     AlertDialog(
-        onDismissRequest = {},
+        onDismissRequest = onDismissRequest,
         title = { Text(title) },
         icon = { Icon(Icons.Outlined.NewReleases, null) },
         confirmButton = {
