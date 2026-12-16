@@ -84,7 +84,11 @@ English
 
 - Use embedded [aria2c](https://github.com/aria2/aria2) as external downloader for all your downloads.
 
-- Embed subtitles into the downloaded videos.
+- Embed subtitles into the downloaded videos, and download **Bilibili danmaku** (`.danmaku.xml`) alongside videos.
+
+- Browse all downloaded videos and audio in a **Media Library** tab with grid/list views, search, filters, watched progress indicators, and three-dot menu actions (**Open in external player**, share, details, remove).
+
+- Play downloaded media with an **in-built YouTube-like Media3 player** featuring optional danmaku overlay (opacity/speed/size/area settings), embedded & sidecar subtitles, touch gestures (double-tap ±10s seek, brightness/volume/scrub drag, 2x long-press hold), and automatic playback progress resume.
 
 - Execute custom yt-dlp commands with templates.
 

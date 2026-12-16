@@ -432,4 +432,28 @@
     <plurals name="audio_count">
         <item quantity="other">%d 個音訊</item>
     </plurals>
+    <string name="media_library">媒體庫</string>
+    <string name="danmaku">彈幕</string>
+    <string name="download_danmaku">下載 Bilibili 彈幕</string>
+    <string name="download_danmaku_desc">一併儲存 Bilibili 彈幕檔案（.danmaku.xml）以便內置播放器顯示</string>
+    <string name="open_in_external_player">以外部播放器開啟</string>
+    <string name="play_in_builtin_player">播放</string>
+    <string name="playback_speed">播放速度</string>
+    <string name="danmaku_settings">彈幕設定</string>
+    <string name="danmaku_opacity">不透明度</string>
+    <string name="danmaku_speed">滾動速度</string>
+    <string name="danmaku_size">字體大小</string>
+    <string name="danmaku_area">顯示範圍</string>
+    <string name="load_danmaku_file">載入彈幕檔案 (.xml)</string>
+    <string name="subtitles">字幕</string>
+    <string name="subtitles_off">關閉</string>
+    <string name="load_subtitle_file">載入外掛字幕</string>
+    <string name="screen_locked">鎖定畫面</string>
+    <string name="unlock_screen">解鎖畫面</string>
+    <string name="resumed_from">已從 %s 繼續播放</string>
+    <string name="aspect_ratio_fit">適應畫面</string>
+    <string name="aspect_ratio_zoom">裁剪填滿</string>
+    <string name="aspect_ratio_fill">拉伸填滿</string>
+    <string name="details">詳情</string>
+    <string name="no_danmaku_loaded">檔案中沒有可用的彈幕</string>
 </resources>

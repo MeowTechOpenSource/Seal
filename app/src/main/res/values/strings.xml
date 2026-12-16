@@ -450,4 +450,28 @@
         <item quantity="one">%d audio</item>
         <item quantity="other">%d audios</item>
     </plurals>
+    <string name="media_library">Media library</string>
+    <string name="danmaku">Danmaku</string>
+    <string name="download_danmaku">Download Bilibili danmaku</string>
+    <string name="download_danmaku_desc">Save Bilibili danmaku comments (.danmaku.xml) alongside downloaded videos</string>
+    <string name="open_in_external_player">Open in external player</string>
+    <string name="play_in_builtin_player">Play</string>
+    <string name="playback_speed">Playback speed</string>
+    <string name="danmaku_settings">Danmaku settings</string>
+    <string name="danmaku_opacity">Opacity</string>
+    <string name="danmaku_speed">Scroll speed</string>
+    <string name="danmaku_size">Text size</string>
+    <string name="danmaku_area">Display area</string>
+    <string name="load_danmaku_file">Load danmaku file (.xml)</string>
+    <string name="subtitles">Subtitles</string>
+    <string name="subtitles_off">Off</string>
+    <string name="load_subtitle_file">Load subtitle file</string>
+    <string name="screen_locked">Lock screen</string>
+    <string name="unlock_screen">Unlock screen</string>
+    <string name="resumed_from">Resumed from %s</string>
+    <string name="aspect_ratio_fit">Fit to screen</string>
+    <string name="aspect_ratio_zoom">Zoom to fill</string>
+    <string name="aspect_ratio_fill">Stretch to fill</string>
+    <string name="details">Details</string>
+    <string name="no_danmaku_loaded">No danmaku entries found in file</string>
 </resources>
