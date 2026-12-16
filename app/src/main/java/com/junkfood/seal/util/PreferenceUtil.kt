@@ -71,6 +71,7 @@ const val SUBTITLE_LANGUAGE = "sub_lang"
 const val AUTO_SUBTITLE = "auto_subtitle"
 const val CONVERT_SUBTITLE = "convert_subtitle"
 const val AUTO_TRANSLATED_SUBTITLES = "translated_subs"
+const val DANMAKU = "danmaku"
 
 const val TEMPLATE_ID = "template_id"
 const val MAX_FILE_SIZE = "max_file_size"
@@ -218,6 +219,7 @@ private val BooleanPreferenceDefaults =
         NOTIFICATION to true,
         EMBED_METADATA to true,
         USE_CUSTOM_AUDIO_PRESET to false,
+        DANMAKU to false,
     )
 
 private val IntPreferenceDefaults =

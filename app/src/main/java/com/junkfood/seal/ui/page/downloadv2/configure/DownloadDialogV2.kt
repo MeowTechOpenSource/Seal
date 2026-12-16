@@ -124,6 +124,7 @@ import com.junkfood.seal.util.AUDIO_FORMAT
 import com.junkfood.seal.util.AUDIO_QUALITY
 import com.junkfood.seal.util.COOKIES
 import com.junkfood.seal.util.CUSTOM_COMMAND
+import com.junkfood.seal.util.DANMAKU
 import com.junkfood.seal.util.DatabaseUtil
 import com.junkfood.seal.util.DownloadType
 import com.junkfood.seal.util.DownloadType.Audio
@@ -782,6 +783,15 @@ private fun AdditionalSettings(
                     onPreferenceUpdate()
                 },
                 label = stringResource(id = R.string.download_subtitles),
+            )
+            VideoFilterChip(
+                selected = downloadDanmaku,
+                enabled = selectedType != Command && selectedType != Audio,
+                onClick = {
+                    DANMAKU.updateBoolean(!downloadDanmaku)
+                    onPreferenceUpdate()
+                },
+                label = stringResource(id = R.string.danmaku),
             )
             VideoFilterChip(
                 selected = createThumbnail,

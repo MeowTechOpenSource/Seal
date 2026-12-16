@@ -20,8 +20,15 @@ import okhttp3.internal.closeQuietly
 
 const val AUDIO_REGEX = "(mp3|aac|opus|m4a)$"
 const val THUMBNAIL_REGEX = "\\.(jpg|png|webp)$"
-const val SUBTITLE_REGEX = "\\.(lrc|vtt|srt|ass|json3|srv.|ttml)$"
+const val SUBTITLE_REGEX = "\\.(lrc|vtt|srt|ass|ssa|json3|srv.|ttml|xml)$"
 private const val PRIVATE_DIRECTORY_SUFFIX = ".Seal"
+
+data class SidecarSubtitle(
+    val path: String,
+    val displayName: String,
+    val language: String?,
+    val mimeType: String,
+)
 
 object FileUtil {
     fun openFileFromResult(downloadResult: Result<List<String>>) {
@@ -114,9 +121,76 @@ object FileUtil {
             .apply {
                 MediaScannerConnection.scanFile(context, this.toList().toTypedArray(), null, null)
                 removeAll {
-                    it.contains(Regex(THUMBNAIL_REGEX)) || it.contains(Regex(SUBTITLE_REGEX))
+                    it.contains(Regex(THUMBNAIL_REGEX, RegexOption.IGNORE_CASE)) ||
+                        it.contains(Regex(SUBTITLE_REGEX, RegexOption.IGNORE_CASE))
                 }
             }
+
+    fun findSidecarDanmakuPath(mediaPath: String): String? =
+        runCatching {
+                if (mediaPath.startsWith("content://")) return@runCatching null
+                val mediaFile = File(mediaPath)
+                val parent = mediaFile.parentFile ?: return@runCatching null
+                if (!parent.isDirectory) return@runCatching null
+                val baseName = mediaFile.nameWithoutExtension
+                val siblings = parent.listFiles()?.filter { it.isFile }.orEmpty()
+                siblings
+                    .firstOrNull { it.name.equals("$baseName.danmaku.xml", ignoreCase = true) }
+                    ?.absolutePath
+                    ?: siblings
+                        .firstOrNull {
+                            it.name.startsWith(baseName, ignoreCase = true) &&
+                                it.name.contains("danmaku", ignoreCase = true) &&
+                                it.extension.equals("xml", ignoreCase = true)
+                        }
+                        ?.absolutePath
+                    ?: siblings
+                        .firstOrNull { it.name.equals("$baseName.xml", ignoreCase = true) }
+                        ?.absolutePath
+            }
+            .getOrNull()
+
+    fun findSidecarSubtitlePaths(mediaPath: String): List<SidecarSubtitle> =
+        runCatching {
+                if (mediaPath.startsWith("content://")) return@runCatching emptyList()
+                val mediaFile = File(mediaPath)
+                val parent = mediaFile.parentFile ?: return@runCatching emptyList()
+                if (!parent.isDirectory) return@runCatching emptyList()
+                val baseName = mediaFile.nameWithoutExtension
+                val prefix = "$baseName."
+                parent
+                    .listFiles()
+                    ?.asSequence()
+                    ?.filter { it.isFile && it.name.startsWith(prefix, ignoreCase = true) }
+                    ?.mapNotNull { file ->
+                        val ext = file.extension.lowercase()
+                        val mimeType =
+                            when (ext) {
+                                "srt" -> "application/x-subrip"
+                                "vtt" -> "text/vtt"
+                                "ass",
+                                "ssa" -> "text/x-ssa"
+                                "ttml" -> "application/ttml+xml"
+                                else -> return@mapNotNull null
+                            }
+                        val middle =
+                            file.name
+                                .substring(prefix.length)
+                                .removeSuffix(".${file.extension}")
+                                .trim('.')
+                                .takeIf { it.isNotEmpty() && !it.equals("danmaku", ignoreCase = true) }
+                        SidecarSubtitle(
+                            path = file.absolutePath,
+                            displayName = middle ?: file.name,
+                            language = middle,
+                            mimeType = mimeType,
+                        )
+                    }
+                    ?.sortedBy { it.displayName }
+                    ?.toList()
+                    .orEmpty()
+            }
+            .getOrDefault(emptyList())
 
     fun scanDownloadDirectoryToMediaLibrary(downloadDir: String) =
         File(downloadDir)

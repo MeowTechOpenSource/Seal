@@ -61,7 +61,12 @@ object DatabaseUtil {
 
     suspend fun deleteInfoList(infoList: List<DownloadedVideoInfo>, deleteFile: Boolean = false) {
         dao.deleteInfoList(infoList)
-        infoList.forEach { info -> if (deleteFile) FileUtil.deleteFile(info.videoPath) }
+        infoList.forEach { info ->
+            if (deleteFile) {
+                FileUtil.findSidecarDanmakuPath(info.videoPath)?.let { FileUtil.deleteFile(it) }
+                FileUtil.deleteFile(info.videoPath)
+            }
+        }
     }
 
     suspend fun getInfoById(id: Int): DownloadedVideoInfo? = dao.getInfoById(id)

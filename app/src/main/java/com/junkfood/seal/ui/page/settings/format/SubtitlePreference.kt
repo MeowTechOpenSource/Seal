@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ClosedCaption
+import androidx.compose.material.icons.outlined.Comment
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.Subtitles
@@ -39,6 +40,7 @@ import com.junkfood.seal.ui.component.PreferenceSwitch
 import com.junkfood.seal.ui.component.PreferenceSwitchWithContainer
 import com.junkfood.seal.util.AUTO_SUBTITLE
 import com.junkfood.seal.util.AUTO_TRANSLATED_SUBTITLES
+import com.junkfood.seal.util.DANMAKU
 import com.junkfood.seal.util.EMBED_SUBTITLE
 import com.junkfood.seal.util.EXTRACT_AUDIO
 import com.junkfood.seal.util.KEEP_SUBTITLE_FILES
@@ -58,6 +60,7 @@ fun SubtitlePreference(onNavigateBack: () -> Unit) {
             canScroll = { true },
         )
     var downloadSubtitle by SUBTITLE.booleanState
+    var downloadDanmaku by DANMAKU.booleanState
     val sponsorBlock by SPONSORBLOCK.booleanState
     //    var keepSubtitleFile by KEEP_SUBTITLE_FILES.booleanState
     var embedSubtitle by EMBED_SUBTITLE.booleanState
@@ -114,6 +117,18 @@ fun SubtitlePreference(onNavigateBack: () -> Unit) {
                             SUBTITLE.updateBoolean(downloadSubtitle)
                         },
                         icon = null,
+                    )
+                }
+                item {
+                    PreferenceSwitch(
+                        title = stringResource(id = R.string.download_danmaku),
+                        description = stringResource(id = R.string.download_danmaku_desc),
+                        icon = Icons.Outlined.Comment,
+                        isChecked = downloadDanmaku,
+                        onClick = {
+                            downloadDanmaku = !downloadDanmaku
+                            DANMAKU.updateBoolean(downloadDanmaku)
+                        },
                     )
                 }
                 item {
