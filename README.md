@@ -94,22 +94,18 @@ English
 
 - [Material Design 3 Expressive](https://m3.material.io/) style UI, with dynamic color theme and Hong Kong Traditional Chinese (`zh-HK`) localization.
 
+- Stabilized DownloaderV2 with hardened security (no embedded tokens, URL/option injection protection, path traversal guards, and verified APK updates).
+
 - MAD: UI and logic written with pure Kotlin. Single activity, no fragments, only composable destinations.
 
 
 
 ## ⬇️ Download
 
-For most devices, it is recommended to install the **arm64-v8a** version of the apks
+For most devices, it is recommended to install the **arm64-v8a** version of the APKs (or **universal** if you are unsure of your device architecture).
 
-- Download the latest stable version from [GitHub releases](https://github.com/MeowTechOpenSource/Seal/releases/latest)
-  - Install the [pre-release](https://github.com/MeowTechOpenSource/Seal/releases/) versions to help us test out new features & changes
-
-- Stable releases are also available on [F-Droid](https://f-droid.org/packages/com.junkfood.seal/)
-
-<!-- [<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png"
-     alt="Get it on F-Droid"
-     height="70">](https://f-droid.org/packages/com.junkfood.seal/) -->
+- Download the latest stable version from [GitHub Releases](https://github.com/MeowTechOpenSource/Seal/releases/latest)
+  - Check all [releases & pre-releases](https://github.com/MeowTechOpenSource/Seal/releases/) for new features & updates
 
 ## 💬 Contact
 
