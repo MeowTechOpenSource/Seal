@@ -136,7 +136,7 @@ fun GeneralDownloadPreferences(onNavigateBack: () -> Unit, navigateToTemplate: (
     val notificationPermissionLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (!granted) {
-                context.makeToast(context.getString(R.string.permission_denied))
+                context.makeToast(R.string.permission_denied)
             } else {
                 isNotificationPermissionGranted = true
             }
@@ -187,10 +187,12 @@ fun GeneralDownloadPreferences(onNavigateBack: () -> Unit, navigateToTemplate: (
                         )
                     }
                 item {
+                    val ytdlpUpdateText = stringResource(R.string.ytdlp_update)
+                    val ytdlpUpToDateText = stringResource(R.string.yt_dlp_up_to_date)
                     var ytdlpVersion by remember {
                         mutableStateOf(
                             YoutubeDL.getInstance().version(context.applicationContext)
-                                ?: context.getString(R.string.ytdlp_update)
+                                ?: ytdlpUpdateText
                         )
                     }
                     PreferenceItem(
@@ -224,8 +226,7 @@ fun GeneralDownloadPreferences(onNavigateBack: () -> Unit, navigateToTemplate: (
                                     }
                                     .onSuccess {
                                         context.makeToast(
-                                            context.getString(R.string.yt_dlp_up_to_date) +
-                                                " (${YT_DLP_VERSION.getString()})"
+                                            "$ytdlpUpToDateText (${YT_DLP_VERSION.getString()})"
                                         )
                                     }
                                 isUpdating = false

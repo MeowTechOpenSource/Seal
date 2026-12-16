@@ -1,5 +1,5 @@
 [versions]
-androidGradlePlugin = "8.7.2"
+androidGradlePlugin = "8.13.2"
 androidxComposeBom = "2026.06.01"
 material3 = "1.5.0-alpha18"
 androidxCore = "1.15.0"

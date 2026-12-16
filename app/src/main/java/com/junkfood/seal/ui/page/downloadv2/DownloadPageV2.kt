@@ -248,7 +248,7 @@ fun DownloadPageV2(
                 runCatching { uriHandler.openUri(action.url) }
             }
             is UiAction.ShareFile -> {
-                val shareTitle = context.getString(R.string.share)
+                val shareTitle = context.resources.getString(R.string.share)
                 FileUtil.createIntentForSharingFile(action.filePath)?.let {
                     context.startActivity(Intent.createChooser(it, shareTitle))
                 }

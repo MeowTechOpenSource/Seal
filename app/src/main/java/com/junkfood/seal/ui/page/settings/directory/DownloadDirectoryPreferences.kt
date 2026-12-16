@@ -422,7 +422,9 @@ fun DownloadDirectoryPreferences(onNavigateBack: () -> Unit) {
 
                         withContext(Dispatchers.Main) {
                             snackbarHostState.showSnackbar(
-                                context.getString(R.string.clear_temp_files_count).format(count)
+                                context.resources
+                                    .getString(R.string.clear_temp_files_count)
+                                    .format(count)
                             )
                         }
                     }

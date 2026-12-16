@@ -45,6 +45,7 @@ fun UpdateDialog(onDismissRequest: () -> Unit, release: UpdateUtil.Release) {
         onDismissRequest = onDismissRequest,
         title = release.name.toString(),
         onConfirmUpdate = {
+            val updateFailedMsg = context.resources.getString(R.string.app_update_failed)
             scope.launch(Dispatchers.IO) {
                 runCatching {
                         UpdateUtil.downloadApk(release = release).collect { downloadStatus ->
@@ -59,7 +60,7 @@ fun UpdateDialog(onDismissRequest: () -> Unit, release: UpdateUtil.Release) {
                     .onFailure {
                         it.printStackTrace()
                         currentDownloadStatus = UpdateUtil.DownloadStatus.NotYet
-                        ToastUtil.makeToastSuspend(context.getString(R.string.app_update_failed))
+                        ToastUtil.makeToastSuspend(updateFailedMsg)
                         return@launch
                     }
             }

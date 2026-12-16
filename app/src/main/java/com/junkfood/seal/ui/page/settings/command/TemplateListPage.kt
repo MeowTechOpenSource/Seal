@@ -173,12 +173,12 @@ fun TemplateListPage(onNavigateBack: () -> Unit, onNavigateToEditPage: (Int) -> 
                                     leadingIcon = { Icon(Icons.Outlined.ContentPasteGo, null) },
                                     text = { Text(stringResource(R.string.export_to_clipboard)) },
                                     onClick = {
+                                        val exportMsg =
+                                            context.resources
+                                                .getString(R.string.template_exported)
+                                                .format(templates.size)
                                         scope.launch {
-                                            snackbarHostState.showSnackbar(
-                                                context
-                                                    .getString(R.string.template_exported)
-                                                    .format(templates.size)
-                                            )
+                                            snackbarHostState.showSnackbar(exportMsg)
                                         }
                                         scope.launch {
                                             clipboardManager.setText(
@@ -199,7 +199,7 @@ fun TemplateListPage(onNavigateBack: () -> Unit, onNavigateToEditPage: (Int) -> 
                                                     val res =
                                                         DatabaseUtil.importTemplatesFromJson(it)
                                                     snackbarHostState.showSnackbar(
-                                                        context
+                                                        context.resources
                                                             .getString(R.string.template_imported)
                                                             .format(res)
                                                     )
@@ -269,7 +269,7 @@ fun TemplateListPage(onNavigateBack: () -> Unit, onNavigateToEditPage: (Int) -> 
                                 view.slightHapticFeedback()
                                 scope.launch {
                                     snackbarHostState.showSnackbar(
-                                        context
+                                        context.resources
                                             .getString(R.string.template_exported)
                                             .format(selectedTemplates.size)
                                     )

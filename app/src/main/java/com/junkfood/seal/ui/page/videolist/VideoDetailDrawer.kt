@@ -162,7 +162,7 @@ fun VideoDetailDrawerImpl(
                 LongTapTextButton(
                     onClick = {
                         clipboardManager.setText(AnnotatedString(url))
-                        ToastUtil.makeToast(context.getString(R.string.link_copied))
+                        ToastUtil.makeToast(R.string.link_copied)
                     },
                     onClickLabel = stringResource(id = R.string.copy_link),
                     onLongClick = onOpenLink,
