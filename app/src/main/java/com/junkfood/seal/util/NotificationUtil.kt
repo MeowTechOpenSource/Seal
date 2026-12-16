@@ -14,6 +14,7 @@ import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE
 import com.junkfood.seal.App.Companion.context
+import com.junkfood.seal.MainActivity
 import com.junkfood.seal.NotificationActionReceiver
 import com.junkfood.seal.NotificationActionReceiver.Companion.ACTION_CANCEL_TASK
 import com.junkfood.seal.NotificationActionReceiver.Companion.ACTION_ERROR_REPORT
@@ -34,9 +35,12 @@ object NotificationUtil {
     private const val PROGRESS_INITIAL = 0
     private const val CHANNEL_ID = "download_notification"
     private const val SERVICE_CHANNEL_ID = "download_service"
+    private const val LIVE_DOWNLOAD_CHANNEL_ID = "live_download_updates"
+    private const val UPDATE_CHANNEL_ID = "app_update"
     private const val NOTIFICATION_GROUP_ID = "seal.download.notification"
     private const val DEFAULT_NOTIFICATION_ID = 100
     const val SERVICE_NOTIFICATION_ID = 123
+    private const val UPDATE_NOTIFICATION_ID = 124
     private lateinit var serviceNotification: Notification
 
     //    private var builder =
@@ -64,6 +68,48 @@ object NotificationUtil {
         notificationManager.createNotificationChannelGroup(channelGroup)
         notificationManager.createNotificationChannel(channel)
         notificationManager.createNotificationChannel(serviceChannel)
+        val liveDownloadChannel =
+            NotificationChannel(
+                    LIVE_DOWNLOAD_CHANNEL_ID,
+                    context.getString(R.string.live_updates_channel_name),
+                    NotificationManager.IMPORTANCE_DEFAULT,
+                )
+                .apply {
+                    description = descriptionText
+                    group = NOTIFICATION_GROUP_ID
+                    setSound(null, null)
+                    enableVibration(false)
+                }
+        val updateChannel =
+            NotificationChannel(
+                UPDATE_CHANNEL_ID,
+                context.getString(R.string.auto_update),
+                NotificationManager.IMPORTANCE_DEFAULT,
+            )
+        notificationManager.createNotificationChannel(liveDownloadChannel)
+        notificationManager.createNotificationChannel(updateChannel)
+    }
+
+    fun notifyAppUpdate(versionName: String) {
+        if (!NOTIFICATION.getBoolean() || !areNotificationsEnabled()) return
+        val launchIntent =
+            Intent(context.applicationContext, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+        val pendingIntent =
+            PendingIntent.getActivity(
+                context.applicationContext,
+                UPDATE_NOTIFICATION_ID,
+                launchIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        NotificationCompat.Builder(context, UPDATE_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_seal)
+            .setContentTitle(context.getString(R.string.update_available, versionName))
+            .setContentText(context.getString(R.string.update_available_desc))
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+            .run { notificationManager.notify(UPDATE_NOTIFICATION_ID, build()) }
     }
 
     fun notifyProgress(
@@ -90,12 +136,66 @@ object NotificationUtil {
                     }
             }
 
+        val openAppPendingIntent =
+            PendingIntent.getActivity(
+                context.applicationContext,
+                0,
+                Intent(context.applicationContext, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+
+        if (Build.VERSION.SDK_INT >= 36) {
+            val clampedProgress = progress.coerceIn(0, PROGRESS_MAX)
+            val progressStyle =
+                Notification.ProgressStyle()
+                    .setStyledByProgress(true)
+                    .addProgressSegment(Notification.ProgressStyle.Segment(PROGRESS_MAX))
+                    .apply {
+                        if (progress <= 0) {
+                            setProgressIndeterminate(true)
+                        } else {
+                            setProgress(clampedProgress)
+                        }
+                    }
+
+            val builder =
+                Notification.Builder(context, LIVE_DOWNLOAD_CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_stat_seal)
+                    .setContentTitle(title)
+                    .setContentText(text ?: if (progress > 0) "$clampedProgress%" else "")
+                    .setShortCriticalText(if (progress > 0) "$clampedProgress%" else "...")
+                    .setStyle(progressStyle)
+                    .setCategory(Notification.CATEGORY_PROGRESS)
+                    .setOngoing(true)
+                    .setOnlyAlertOnce(true)
+                    .setContentIntent(openAppPendingIntent)
+            builder.extras.putBoolean("android.requestPromotedOngoing", true)
+            pendingIntent?.let {
+                builder.addAction(
+                    Notification.Action.Builder(
+                            android.graphics.drawable.Icon.createWithResource(
+                                context,
+                                R.drawable.outline_cancel_24,
+                            ),
+                            context.getString(R.string.cancel),
+                            it,
+                        )
+                        .build()
+                )
+            }
+            notificationManager.notify(notificationId, builder.build())
+            return
+        }
+
         NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_seal)
             .setContentTitle(title)
             .setProgress(PROGRESS_MAX, progress, progress <= 0)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .setContentIntent(openAppPendingIntent)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .run {
                 pendingIntent?.let {

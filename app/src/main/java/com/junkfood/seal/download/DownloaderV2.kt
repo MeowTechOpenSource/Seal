@@ -44,7 +44,8 @@ import org.koin.core.component.KoinComponent
 
 private const val TAG = "DownloaderV2"
 
-private const val MAX_CONCURRENCY = 3
+private const val MAX_CONCURRENCY = 4
+private const val NOTIFICATION_THROTTLE_MS = 400L
 
 interface DownloaderV2 {
     fun getTaskStateMap(): SnapshotStateMap<Task, Task.State>
@@ -339,6 +340,7 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
         if (currentState.downloadState != ReadyWithInfo || currentInfo == null) return
         val playlistUrl = if (type is TypeInfo.Playlist) url else ""
         val playlistItem = if (type is TypeInfo.Playlist) type.index else 0
+        var lastNotifyTimeMs = 0L
         val job =
             scope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
                 DownloadUtil.downloadVideo(
@@ -349,16 +351,25 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                         downloadPreferences = preferences,
                         progressCallback = { progressPercentage, _, text ->
                             val progress = progressPercentage / 100f
+                            val now = System.currentTimeMillis()
+                            val shouldNotify =
+                                progressPercentage >= 100f ||
+                                    now - lastNotifyTimeMs >= NOTIFICATION_THROTTLE_MS
+                            if (shouldNotify) {
+                                lastNotifyTimeMs = now
+                            }
                             updateState { current ->
                                 when (val preState = current.downloadState) {
                                     is Running -> {
-                                        NotificationUtil.notifyProgress(
-                                            notificationId = notificationId,
-                                            progress = progressPercentage.toInt(),
-                                            text = text,
-                                            title = current.viewState.title,
-                                            taskId = id,
-                                        )
+                                        if (shouldNotify) {
+                                            NotificationUtil.notifyProgress(
+                                                notificationId = notificationId,
+                                                progress = progressPercentage.toInt(),
+                                                text = text,
+                                                title = current.viewState.title,
+                                                taskId = id,
+                                            )
+                                        }
                                         current.copy(
                                             downloadState =
                                                 preState.copy(

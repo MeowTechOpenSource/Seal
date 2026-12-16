@@ -17,7 +17,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.junkfood.seal.R
+import com.junkfood.seal.util.LAST_NOTIFIED_UPDATE_VERSION
+import com.junkfood.seal.util.NotificationUtil
 import com.junkfood.seal.util.PreferenceUtil
+import com.junkfood.seal.util.PreferenceUtil.getString
+import com.junkfood.seal.util.PreferenceUtil.updateString
 import com.junkfood.seal.util.ToastUtil
 import com.junkfood.seal.util.UpdateUtil
 import com.junkfood.seal.util.makeToast
@@ -61,10 +65,7 @@ fun AppUpdater() {
         }
 
     LaunchedEffect(Unit) {
-        if (
-            !PreferenceUtil.isNetworkAvailableForDownload() || !PreferenceUtil.isAutoUpdateEnabled()
-        )
-            return@LaunchedEffect
+        if (!PreferenceUtil.isAutoUpdateEnabled()) return@LaunchedEffect
         val fetchedRelease =
             withContext(Dispatchers.IO) {
                 runCatching { UpdateUtil.checkForUpdate() }
@@ -74,6 +75,15 @@ fun AppUpdater() {
         if (fetchedRelease != null) {
             release = fetchedRelease
             showUpdateDialog = true
+            val versionLabel =
+                fetchedRelease.name?.takeIf { it.isNotBlank() }
+                    ?: fetchedRelease.tagName.orEmpty()
+            if (versionLabel.isNotBlank() &&
+                LAST_NOTIFIED_UPDATE_VERSION.getString() != versionLabel
+            ) {
+                LAST_NOTIFIED_UPDATE_VERSION.updateString(versionLabel)
+                NotificationUtil.notifyAppUpdate(versionLabel)
+            }
         }
     }
 
@@ -84,7 +94,7 @@ fun AppUpdater() {
                 showUpdateDialog = false
                 updateJob?.cancel()
             },
-            title = activeRelease.name.orEmpty(),
+            title = activeRelease.name ?: activeRelease.tagName.orEmpty(),
             onConfirmUpdate = {
                 updateJob =
                     scope.launch {

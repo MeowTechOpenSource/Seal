@@ -456,4 +456,20 @@
     <string name="aspect_ratio_fill">拉伸填滿</string>
     <string name="details">詳情</string>
     <string name="no_danmaku_loaded">檔案中沒有可用的彈幕</string>
+    <string name="update_available">Seal %s 有新版本可用</string>
+    <string name="update_available_desc">點擊查看更新日誌並安裝更新</string>
+    <string name="pip_mode">畫中畫</string>
+    <string name="repeat_one">單曲循環</string>
+    <string name="skip_intro">+85秒</string>
+    <string name="sleep_timer">睡眠定時器</string>
+    <string name="sleep_timer_off">關閉</string>
+    <string name="sleep_timer_end_of_video">目前影片結束後</string>
+    <string name="sleep_timer_minutes">%d 分鐘</string>
+    <string name="background_play">背景播放</string>
+    <string name="mirror_video">畫面鏡像翻轉</string>
+    <string name="media_stats">媒體資訊</string>
+    <string name="delete_task_confirm_msg">確定要從下載佇列移除「%s」？</string>
+    <string name="delete_completed_confirm_msg">確定要從下載佇列移除 %d 個已完成項目？</string>
+    <string name="live_updates_channel_name">即時下載進度</string>
+    <string name="pause">暫停</string>
 </resources>

@@ -38,6 +38,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.AspectRatio
 import androidx.compose.material.icons.outlined.BrightnessHigh
@@ -45,19 +46,27 @@ import androidx.compose.material.icons.outlined.ClosedCaption
 import androidx.compose.material.icons.outlined.ClosedCaptionDisabled
 import androidx.compose.material.icons.outlined.Comment
 import androidx.compose.material.icons.outlined.FileOpen
+import androidx.compose.material.icons.outlined.Flip
 import androidx.compose.material.icons.outlined.Forward10
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.FullscreenExit
+import androidx.compose.material.icons.outlined.Headphones
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PictureInPictureAlt
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.RepeatOne
 import androidx.compose.material.icons.outlined.Replay10
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Subtitles
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -76,6 +85,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -93,6 +103,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -114,6 +125,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
+import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
@@ -123,13 +135,16 @@ import com.junkfood.seal.ui.common.AsyncImageImpl
 import com.junkfood.seal.ui.common.HapticFeedback.slightHapticFeedback
 import com.junkfood.seal.util.AUDIO_REGEX
 import com.junkfood.seal.util.FileUtil
+import com.junkfood.seal.util.FileUtil.getFileSize
 import com.junkfood.seal.util.ToastUtil
 import com.junkfood.seal.util.toDurationText
+import com.junkfood.seal.util.toFileSizeText
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -156,7 +171,12 @@ fun MediaPlayerScreen(
     author: String,
     thumbnailUrl: String,
     isInPipMode: Boolean,
+    supportsPip: Boolean = false,
+    pipCommandFlow: SharedFlow<PipAction>? = null,
     onBack: () -> Unit,
+    onEnterPip: () -> Unit = {},
+    onPlaybackStateForPip: (Boolean) -> Unit = {},
+    onVideoAspectRatioChanged: (Int, Int) -> Unit = { _, _ -> },
     onToggleKeepScreenOn: (Boolean) -> Unit,
     onToggleFullscreen: (Boolean) -> Unit,
     onSetSystemBarsVisible: (Boolean) -> Unit,
@@ -187,9 +207,17 @@ fun MediaPlayerScreen(
     var controlsVisible by remember { mutableStateOf(true) }
     var isLocked by remember { mutableStateOf(false) }
     var resizeMode by remember { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
+    var isRepeatOne by remember { mutableStateOf(false) }
+    var isMuted by remember { mutableStateOf(false) }
+    var isMirrored by remember { mutableStateOf(false) }
+    var backgroundPlayEnabled by remember { mutableStateOf(false) }
+    var sleepTimerRemainingSec by remember { mutableIntStateOf(-1) } // -1 off, -2 end of video
+    var sleepAfterCurrentVideo by remember { mutableStateOf(false) }
 
     var showOverflowMenu by remember { mutableStateOf(false) }
     var showSpeedMenu by remember { mutableStateOf(false) }
+    var showSleepTimerMenu by remember { mutableStateOf(false) }
+    var showMediaStatsDialog by remember { mutableStateOf(false) }
     var showSubtitleSheet by remember { mutableStateOf(false) }
     var showDanmakuSheet by remember { mutableStateOf(false) }
 
@@ -274,6 +302,13 @@ fun MediaPlayerScreen(
                 override fun onIsPlayingChanged(playing: Boolean) {
                     isPlaying = playing
                     onToggleKeepScreenOn(playing)
+                    onPlaybackStateForPip(playing)
+                }
+
+                override fun onVideoSizeChanged(videoSize: VideoSize) {
+                    if (videoSize.width > 0 && videoSize.height > 0) {
+                        onVideoAspectRatioChanged(videoSize.width, videoSize.height)
+                    }
                 }
 
                 override fun onPlaybackStateChanged(playbackState: Int) {
@@ -281,6 +316,10 @@ fun MediaPlayerScreen(
                     durationMs = exoPlayer.duration.coerceAtLeast(0L)
                     if (playbackState == Player.STATE_ENDED) {
                         PlaybackProgressStore.saveProgress(mediaPath, durationMs, durationMs)
+                        if (sleepAfterCurrentVideo) {
+                            sleepAfterCurrentVideo = false
+                            exoPlayer.pause()
+                        }
                         controlsVisible = true
                     }
                 }
@@ -333,7 +372,7 @@ fun MediaPlayerScreen(
                         exoPlayer.currentPosition,
                         exoPlayer.duration,
                     )
-                    if (!isInPipMode) {
+                    if (!isInPipMode && !backgroundPlayEnabled) {
                         exoPlayer.pause()
                     }
                 }
@@ -384,6 +423,43 @@ fun MediaPlayerScreen(
         if (controlsVisible && isPlaying && !showOverflowMenu && !showSubtitleSheet && !showDanmakuSheet && !isScrubbing) {
             delay(3_500)
             controlsVisible = false
+        }
+    }
+
+    // Handle PiP RemoteAction commands
+    LaunchedEffect(pipCommandFlow, exoPlayer) {
+        pipCommandFlow?.collect { action ->
+            when (action) {
+                PipAction.PLAY_PAUSE -> {
+                    if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
+                }
+                PipAction.REWIND -> {
+                    val target = (exoPlayer.currentPosition - 10_000L).coerceAtLeast(0L)
+                    exoPlayer.seekTo(target)
+                    currentPositionMs = target
+                }
+                PipAction.FORWARD -> {
+                    val dur = exoPlayer.duration.coerceAtLeast(0L)
+                    val target =
+                        if (dur > 0L) (exoPlayer.currentPosition + 10_000L).coerceAtMost(dur)
+                        else exoPlayer.currentPosition + 10_000L
+                    exoPlayer.seekTo(target)
+                    currentPositionMs = target
+                }
+            }
+        }
+    }
+
+    // Sleep timer countdown
+    LaunchedEffect(sleepTimerRemainingSec) {
+        if (sleepTimerRemainingSec > 0) {
+            delay(1_000)
+            if (sleepTimerRemainingSec == 1) {
+                sleepTimerRemainingSec = -1
+                exoPlayer.pause()
+            } else {
+                sleepTimerRemainingSec -= 1
+            }
         }
     }
 
@@ -487,7 +563,10 @@ fun MediaPlayerScreen(
         }
 
         AndroidView(
-            modifier = Modifier.fillMaxSize(),
+            modifier =
+                Modifier.fillMaxSize().graphicsLayer {
+                    scaleX = if (isMirrored) -1f else 1f
+                },
             factory = { ctx ->
                 PlayerView(ctx).apply {
                     useController = false
@@ -916,6 +995,17 @@ fun MediaPlayerScreen(
                             )
                         }
 
+                        // Picture-in-Picture button
+                        if (supportsPip) {
+                            IconButton(onClick = onEnterPip) {
+                                Icon(
+                                    imageVector = Icons.Outlined.PictureInPictureAlt,
+                                    contentDescription = stringResource(R.string.pip_mode),
+                                    tint = Color.White,
+                                )
+                            }
+                        }
+
                         // Three-dot overflow menu
                         Box {
                             IconButton(onClick = { showOverflowMenu = true }) {
@@ -966,6 +1056,80 @@ fun MediaPlayerScreen(
                                     },
                                 )
                                 DropdownMenuItem(
+                                    leadingIcon = {
+                                        Icon(
+                                            if (isRepeatOne) Icons.Outlined.RepeatOne
+                                            else Icons.Outlined.Repeat,
+                                            null,
+                                        )
+                                    },
+                                    text = {
+                                        Text(
+                                            stringResource(R.string.repeat_one) +
+                                                if (isRepeatOne) " ✓" else ""
+                                        )
+                                    },
+                                    onClick = {
+                                        isRepeatOne = !isRepeatOne
+                                        exoPlayer.repeatMode =
+                                            if (isRepeatOne) Player.REPEAT_MODE_ONE
+                                            else Player.REPEAT_MODE_OFF
+                                        showOverflowMenu = false
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    leadingIcon = { Icon(Icons.Outlined.Timer, null) },
+                                    text = {
+                                        val timerSuffix =
+                                            when {
+                                                sleepAfterCurrentVideo ->
+                                                    " (${stringResource(R.string.sleep_timer_end_of_video)})"
+                                                sleepTimerRemainingSec > 0 ->
+                                                    " (${sleepTimerRemainingSec.toDurationText()})"
+                                                else -> ""
+                                            }
+                                        Text("${stringResource(R.string.sleep_timer)}$timerSuffix")
+                                    },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        showSleepTimerMenu = true
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    leadingIcon = { Icon(Icons.Outlined.Headphones, null) },
+                                    text = {
+                                        Text(
+                                            stringResource(R.string.background_play) +
+                                                if (backgroundPlayEnabled) " ✓" else ""
+                                        )
+                                    },
+                                    onClick = {
+                                        backgroundPlayEnabled = !backgroundPlayEnabled
+                                        showOverflowMenu = false
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    leadingIcon = { Icon(Icons.Outlined.Flip, null) },
+                                    text = {
+                                        Text(
+                                            stringResource(R.string.mirror_video) +
+                                                if (isMirrored) " ✓" else ""
+                                        )
+                                    },
+                                    onClick = {
+                                        isMirrored = !isMirrored
+                                        showOverflowMenu = false
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    leadingIcon = { Icon(Icons.Outlined.Info, null) },
+                                    text = { Text(stringResource(R.string.media_stats)) },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        showMediaStatsDialog = true
+                                    },
+                                )
+                                DropdownMenuItem(
                                     leadingIcon = { Icon(Icons.Outlined.AspectRatio, null) },
                                     text = {
                                         val modeLabel =
@@ -1013,6 +1177,40 @@ fun MediaPlayerScreen(
                                         },
                                     )
                                 }
+                            }
+
+                            DropdownMenu(
+                                expanded = showSleepTimerMenu,
+                                onDismissRequest = { showSleepTimerMenu = false },
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.sleep_timer_off)) },
+                                    onClick = {
+                                        sleepTimerRemainingSec = -1
+                                        sleepAfterCurrentVideo = false
+                                        showSleepTimerMenu = false
+                                    },
+                                )
+                                listOf(15, 30, 45, 60).forEach { mins ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(stringResource(R.string.sleep_timer_minutes, mins))
+                                        },
+                                        onClick = {
+                                            sleepAfterCurrentVideo = false
+                                            sleepTimerRemainingSec = mins * 60
+                                            showSleepTimerMenu = false
+                                        },
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.sleep_timer_end_of_video)) },
+                                    onClick = {
+                                        sleepTimerRemainingSec = -1
+                                        sleepAfterCurrentVideo = true
+                                        showSleepTimerMenu = false
+                                    },
+                                )
                             }
                         }
                     }
@@ -1124,7 +1322,39 @@ fun MediaPlayerScreen(
                                 color = Color.White,
                                 style = MaterialTheme.typography.labelMedium,
                             )
+                            Spacer(Modifier.width(8.dp))
+                            TextButton(
+                                onClick = {
+                                    val dur = exoPlayer.duration.coerceAtLeast(0L)
+                                    val target =
+                                        if (dur > 0L) (exoPlayer.currentPosition + 85_000L).coerceAtMost(dur)
+                                        else exoPlayer.currentPosition + 85_000L
+                                    exoPlayer.seekTo(target)
+                                    currentPositionMs = target
+                                },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.skip_intro),
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            }
                             Spacer(Modifier.weight(1f))
+                            IconButton(
+                                onClick = {
+                                    isMuted = !isMuted
+                                    exoPlayer.volume = if (isMuted) 0f else 1f
+                                }
+                            ) {
+                                Icon(
+                                    imageVector =
+                                        if (isMuted) Icons.AutoMirrored.Outlined.VolumeOff
+                                        else Icons.AutoMirrored.Outlined.VolumeUp,
+                                    contentDescription = null,
+                                    tint = if (isMuted) MaterialTheme.colorScheme.primary else Color.White,
+                                )
+                            }
                             IconButton(onClick = { isLocked = true }) {
                                 Icon(
                                     imageVector = Icons.Outlined.LockOpen,
@@ -1354,5 +1584,41 @@ fun MediaPlayerScreen(
                 }
             }
         }
+    }
+
+    if (showMediaStatsDialog) {
+        val videoFormat = exoPlayer.videoFormat
+        val audioFormat = exoPlayer.audioFormat
+        val fileSizeBytes = remember(mediaPath) { mediaPath.getFileSize() }
+        val fileSize = fileSizeBytes.toFileSizeText()
+        val resolution =
+            if (videoFormat != null && videoFormat.width > 0 && videoFormat.height > 0) {
+                "${videoFormat.width}x${videoFormat.height}"
+            } else {
+                "-"
+            }
+        val vCodec = videoFormat?.sampleMimeType ?: "-"
+        val aCodec = audioFormat?.sampleMimeType ?: "-"
+        val durText = (durationMs / 1000L).toInt().toDurationText()
+        AlertDialog(
+            onDismissRequest = { showMediaStatsDialog = false },
+            icon = { Icon(Icons.Outlined.Info, null) },
+            title = { Text(stringResource(R.string.media_stats)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(title, style = MaterialTheme.typography.titleSmall)
+                    Text("${stringResource(R.string.video)}: $resolution · $vCodec")
+                    Text("${stringResource(R.string.audio)}: $aCodec")
+                    Text("${stringResource(R.string.media_info)}: $fileSize · $durText")
+                    Text("${stringResource(R.string.danmaku)}: ${danmakuItems.size}")
+                    Text("${stringResource(R.string.subtitles)}: ${subtitleTracks.size}")
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showMediaStatsDialog = false }) {
+                    Text(stringResource(R.string.got_it))
+                }
+            },
+        )
     }
 }

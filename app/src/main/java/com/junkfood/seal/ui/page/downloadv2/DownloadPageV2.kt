@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -35,6 +37,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Menu
@@ -109,6 +112,10 @@ import com.junkfood.seal.ui.common.HapticFeedback.slightHapticFeedback
 import com.junkfood.seal.ui.common.LocalDarkTheme
 import com.junkfood.seal.ui.common.LocalFixedColorRoles
 import com.junkfood.seal.ui.common.LocalWindowWidthState
+import com.junkfood.seal.ui.component.CheckBoxItem
+import com.junkfood.seal.ui.component.ConfirmButton
+import com.junkfood.seal.ui.component.DismissButton
+import com.junkfood.seal.ui.component.SealDialog
 import com.junkfood.seal.ui.component.SealModalBottomSheet
 import com.junkfood.seal.ui.component.SelectionGroupDefaults
 import com.junkfood.seal.ui.component.SelectionGroupItem
@@ -354,8 +361,11 @@ fun DownloadPageImplV2(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selectedTask by remember { mutableStateOf<Task?>(null) }
+    var pendingDeleteTask by remember { mutableStateOf<Task?>(null) }
+    var deleteDownloadedFile by remember { mutableStateOf(false) }
+    var showDeleteCompletedDialog by remember { mutableStateOf(false) }
     val view = LocalView.current
 
     fun showActionSheet(task: Task) {
@@ -466,39 +476,32 @@ fun DownloadPageImplV2(
                                     !it.value.viewState.videoFormats.isNullOrEmpty()
                                 }
                             var showSubHeaderMenu by remember { mutableStateOf(false) }
-                            Box {
-                                SubHeader(
-                                    modifier = Modifier,
-                                    videoCount = videoCount,
-                                    audioCount = filteredMap.size - videoCount,
-                                    isGridView = isGridView,
-                                    onToggleView = { isGridView = !isGridView },
-                                    onShowMenu = { showSubHeaderMenu = true },
-                                )
-                                DropdownMenu(
-                                    expanded = showSubHeaderMenu,
-                                    onDismissRequest = { showSubHeaderMenu = false },
-                                ) {
-                                    val hasCompleted =
-                                        filteredMap.any { it.value.downloadState is Completed }
-                                    val hasRestartable =
-                                        filteredMap.any {
-                                            it.value.downloadState is DownloadState.Restartable
-                                        }
-                                    val hasCancelable =
-                                        filteredMap.any {
-                                            it.value.downloadState is DownloadState.Cancelable
-                                        }
+                            val hasCompleted =
+                                filteredMap.any { it.value.downloadState is Completed }
+                            val hasRestartable =
+                                filteredMap.any {
+                                    it.value.downloadState is DownloadState.Restartable
+                                }
+                            val hasCancelable =
+                                filteredMap.any {
+                                    it.value.downloadState is DownloadState.Cancelable
+                                }
+                            SubHeader(
+                                modifier = Modifier,
+                                videoCount = videoCount,
+                                audioCount = filteredMap.size - videoCount,
+                                isGridView = isGridView,
+                                onToggleView = { isGridView = !isGridView },
+                                showMenu = showSubHeaderMenu,
+                                onShowMenu = { showSubHeaderMenu = true },
+                                onDismissMenu = { showSubHeaderMenu = false },
+                                menuContent = {
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.remove)) },
                                         enabled = hasCompleted,
                                         onClick = {
                                             showSubHeaderMenu = false
-                                            filteredMap.keys
-                                                .filter {
-                                                    filteredMap[it]?.downloadState is Completed
-                                                }
-                                                .forEach { onActionPost(it, UiAction.Delete) }
+                                            showDeleteCompletedDialog = true
                                         },
                                     )
                                     DropdownMenuItem(
@@ -527,8 +530,8 @@ fun DownloadPageImplV2(
                                                 .forEach { onActionPost(it, UiAction.Cancel) }
                                         },
                                     )
-                                }
-                            }
+                                },
+                            )
                         }
                     }
 
@@ -612,9 +615,84 @@ fun DownloadPageImplV2(
                 onDismissRequest = {
                     scope.launch { sheetState.hide() }.invokeOnCompletion { selectedTask = null }
                 },
-                onActionPost = onActionPost,
+                onActionPost = { actionTask, action ->
+                    if (action is UiAction.Delete) {
+                        deleteDownloadedFile = false
+                        pendingDeleteTask = actionTask
+                    } else {
+                        onActionPost(actionTask, action)
+                    }
+                },
             )
         }
+    }
+
+    pendingDeleteTask?.let { taskToDelete ->
+        val taskState = taskDownloadStateMap[taskToDelete]
+        val completedPath = (taskState?.downloadState as? Completed)?.filePath
+        val taskTitle = taskState?.viewState?.title?.ifBlank { taskToDelete.url } ?: taskToDelete.url
+        SealDialog(
+            onDismissRequest = { pendingDeleteTask = null },
+            icon = { Icon(Icons.Outlined.Delete, null) },
+            title = { Text(stringResource(R.string.delete_info)) },
+            text = {
+                Column {
+                    Text(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                        text = stringResource(R.string.delete_task_confirm_msg, taskTitle),
+                    )
+                    if (!completedPath.isNullOrBlank()) {
+                        CheckBoxItem(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                            text = stringResource(R.string.delete_file),
+                            checked = deleteDownloadedFile,
+                        ) {
+                            deleteDownloadedFile = !deleteDownloadedFile
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                ConfirmButton {
+                    if (deleteDownloadedFile && !completedPath.isNullOrBlank()) {
+                        FileUtil.findSidecarDanmakuPath(completedPath)?.let {
+                            FileUtil.deleteFile(it)
+                        }
+                        FileUtil.deleteFile(completedPath)
+                    }
+                    onActionPost(taskToDelete, UiAction.Delete)
+                    pendingDeleteTask = null
+                }
+            },
+            dismissButton = { DismissButton { pendingDeleteTask = null } },
+        )
+    }
+
+    if (showDeleteCompletedDialog) {
+        val completedTasks =
+            filteredMap.keys.filter { filteredMap[it]?.downloadState is Completed }
+        SealDialog(
+            onDismissRequest = { showDeleteCompletedDialog = false },
+            icon = { Icon(Icons.Outlined.Delete, null) },
+            title = { Text(stringResource(R.string.delete_info)) },
+            text = {
+                Text(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                    text =
+                        stringResource(
+                            R.string.delete_completed_confirm_msg,
+                            completedTasks.size,
+                        ),
+                )
+            },
+            confirmButton = {
+                ConfirmButton {
+                    completedTasks.forEach { onActionPost(it, UiAction.Delete) }
+                    showDeleteCompletedDialog = false
+                }
+            },
+            dismissButton = { DismissButton { showDeleteCompletedDialog = false } },
+        )
     }
 }
 
@@ -750,7 +828,10 @@ fun SubHeader(
     audioCount: Int = 0,
     isGridView: Boolean = true,
     onToggleView: () -> Unit,
-    onShowMenu: () -> Unit,
+    showMenu: Boolean = false,
+    onShowMenu: () -> Unit = {},
+    onDismissMenu: () -> Unit = {},
+    menuContent: @Composable ColumnScope.() -> Unit = {},
 ) {
     val text = buildString {
         if (videoCount > 0) {
@@ -794,16 +875,23 @@ fun SubHeader(
 
         Spacer(Modifier.width(4.dp))
 
-        FilledIconButton(
-            onClick = onShowMenu,
-            modifier = Modifier.size(40.dp),
-            shapes = IconButtonDefaults.shapes(),
-            colors = IconButtonDefaults.filledIconButtonColors(containerColor = containerColor),
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.MoreVert,
-                contentDescription = stringResource(R.string.show_more_actions),
-                modifier = Modifier.size(18.dp),
+        Box(modifier = Modifier.wrapContentSize(Alignment.TopEnd)) {
+            FilledIconButton(
+                onClick = onShowMenu,
+                modifier = Modifier.size(40.dp),
+                shapes = IconButtonDefaults.shapes(),
+                colors = IconButtonDefaults.filledIconButtonColors(containerColor = containerColor),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.MoreVert,
+                    contentDescription = stringResource(R.string.show_more_actions),
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            DropdownMenu(
+                expanded = showMenu,
+                onDismissRequest = onDismissMenu,
+                content = menuContent,
             )
         }
     }

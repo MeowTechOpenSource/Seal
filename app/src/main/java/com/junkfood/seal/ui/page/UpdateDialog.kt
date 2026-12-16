@@ -1,6 +1,12 @@
 package com.junkfood.seal.ui.page
 
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -25,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.junkfood.seal.R
+import com.junkfood.seal.ui.component.MarkdownText
 import com.junkfood.seal.util.ToastUtil
 import com.junkfood.seal.util.UpdateUtil
 import kotlinx.coroutines.Dispatchers
@@ -39,11 +46,32 @@ fun UpdateDialog(onDismissRequest: () -> Unit, release: UpdateUtil.Release) {
         mutableStateOf(UpdateUtil.DownloadStatus.NotYet as UpdateUtil.DownloadStatus)
     }
     val context = LocalContext.current
+    val settings =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            UpdateUtil.installLatestApk()
+        }
+    val launcher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { result ->
+            if (result) {
+                UpdateUtil.installLatestApk()
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                if (!context.packageManager.canRequestPackageInstalls()) {
+                    settings.launch(
+                        Intent(
+                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:${context.packageName}"),
+                        )
+                    )
+                } else {
+                    UpdateUtil.installLatestApk()
+                }
+            }
+        }
 
     val scope = rememberCoroutineScope()
     UpdateDialogImpl(
         onDismissRequest = onDismissRequest,
-        title = release.name.toString(),
+        title = release.name ?: release.tagName.orEmpty(),
         onConfirmUpdate = {
             val updateFailedMsg = context.resources.getString(R.string.app_update_failed)
             scope.launch(Dispatchers.IO) {
@@ -51,7 +79,11 @@ fun UpdateDialog(onDismissRequest: () -> Unit, release: UpdateUtil.Release) {
                         UpdateUtil.downloadApk(release = release).collect { downloadStatus ->
                             currentDownloadStatus = downloadStatus
                             if (downloadStatus is UpdateUtil.DownloadStatus.Finished) {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                                    !context.packageManager.canRequestPackageInstalls()
+                                ) {
+                                    launcher.launch(Manifest.permission.REQUEST_INSTALL_PACKAGES)
+                                } else {
                                     UpdateUtil.installLatestApk()
                                 }
                             }
@@ -65,7 +97,7 @@ fun UpdateDialog(onDismissRequest: () -> Unit, release: UpdateUtil.Release) {
                     }
             }
         },
-        releaseNote = release.body.toString(),
+        releaseNote = release.body.orEmpty(),
         downloadStatus = currentDownloadStatus,
     )
 }
@@ -102,7 +134,11 @@ fun UpdateDialogImpl(
                 Text(text = stringResource(id = R.string.dismiss))
             }
         },
-        text = { Column(Modifier.verticalScroll(rememberScrollState())) { Text(releaseNote) } },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                MarkdownText(markdown = releaseNote)
+            }
+        },
     )
 }
 

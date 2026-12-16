@@ -103,8 +103,8 @@ object DownloadUtil {
                 addOption("--flat-playlist")
                 addOption("--dump-single-json")
                 addOption("-o", BASENAME)
-                addOption("-R", "1")
-                addOption("--socket-timeout", "5")
+                addOption("-R", "2")
+                addOption("--socket-timeout", "10")
                 downloadPreferences.run {
                     if (extractAudio) {
                         addOption("-x")
@@ -192,9 +192,9 @@ object DownloadUtil {
                     } else {
                         addOption("--dump-single-json")
                     }
-                    addOption("-R", "1")
+                    addOption("-R", "2")
                     addOption("--no-playlist")
-                    addOption("--socket-timeout", "5")
+                    addOption("--socket-timeout", "10")
                     // URLs are pre-validated with isValidHttpUrl(); omit "--" so youtubedl-android's
                     // appended --no-cache-dir / --js-runtimes / --ffmpeg-location flags are parsed.
                 }
@@ -455,6 +455,10 @@ object DownloadUtil {
 
     private fun YoutubeDLRequest.enableAria2c(): YoutubeDLRequest =
         this.addOption("--downloader", "libaria2c.so")
+            .addOption(
+                "--downloader-args",
+                "aria2c:-x 16 -s 16 -k 1M --file-allocation=none --max-tries=5 --retry-wait=1",
+            )
 
     internal fun isBilibiliSource(url: String?, extractorKey: String? = null): Boolean {
         if (extractorKey?.contains("bilibili", ignoreCase = true) == true) return true
@@ -813,8 +817,14 @@ object DownloadUtil {
 
                     if (aria2c) {
                         enableAria2c()
-                    } else if (concurrentFragments > 1) {
-                        addOption("--concurrent-fragments", concurrentFragments)
+                    } else {
+                        if (concurrentFragments > 1) {
+                            addOption("--concurrent-fragments", concurrentFragments)
+                        }
+                        addOption("--http-chunk-size", "10M")
+                        addOption("--buffer-size", "16K")
+                        addOption("--retries", "5")
+                        addOption("--fragment-retries", "5")
                     }
 
                     if (extractAudio || (videoInfo.vcodec == "none")) {

@@ -86,14 +86,24 @@ object UpdateUtil {
             val releaseList = jsonFormat.decodeFromString<List<Release>>(response.body.string())
             val stable = UPDATE_CHANNEL.getInt() == STABLE
             releaseList
-                .filter { if (stable) it.name.toVersion() is Version.Stable else true }
-                .maxByOrNull { it.name.toVersion() } ?: throw Exception("null response")
+                .filterNot { it.draft == true }
+                .filter { release ->
+                    val version = (release.tagName?.takeIf { it.isNotBlank() } ?: release.name).toVersion()
+                    if (stable) {
+                        release.preRelease != true && version is Version.Stable
+                    } else {
+                        true
+                    }
+                }
+                .maxByOrNull { (it.tagName?.takeIf { t -> t.isNotBlank() } ?: it.name).toVersion() }
+                ?: throw Exception("null response")
         }
 
     fun checkForUpdate(context: Context = App.context): Release? {
         val currentVersion = context.getCurrentVersion()
         val latestRelease = getLatestRelease()
-        val latestVersion = latestRelease.name.toVersion()
+        val latestVersion =
+            (latestRelease.tagName?.takeIf { it.isNotBlank() } ?: latestRelease.name).toVersion()
         return if (currentVersion < latestVersion) latestRelease else null
     }
 
@@ -217,20 +227,27 @@ object UpdateUtil {
 
             Log.d(TAG, apkVersion.toString())
 
-            if (apkVersion >= release.name.toVersion()) {
+            val releaseVersion =
+                (release.tagName?.takeIf { it.isNotBlank() } ?: release.name).toVersion()
+            if (apkVersion >= releaseVersion) {
                 return@withContext flow<DownloadStatus> {
                     emit(DownloadStatus.Finished(latestApk))
                 }
             }
 
             val abiList = Build.SUPPORTED_ABIS
-            val preferredArch = abiList.firstOrNull() ?: return@withContext emptyFlow()
-
+            val assets = release.assets.orEmpty()
             val targetUrl =
-                release.assets
-                    ?.find { it.name?.contains(preferredArch) ?: false }
+                abiList
+                    .firstNotNullOfOrNull { abi ->
+                        assets.find { it.name?.contains(abi, ignoreCase = true) == true }
+                    }
                     ?.browserDownloadUrl
-                    ?.takeIf { isTrustedDownloadUrl(it) } ?: return@withContext emptyFlow()
+                    ?: assets
+                        .find { it.name?.contains("universal", ignoreCase = true) == true }
+                        ?.browserDownloadUrl
+                    ?: return@withContext emptyFlow()
+            if (!isTrustedDownloadUrl(targetUrl)) return@withContext emptyFlow()
             val request = Request.Builder().url(targetUrl).build()
             try {
                 val response = client.newCall(request).execute()

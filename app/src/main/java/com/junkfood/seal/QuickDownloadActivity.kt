@@ -30,8 +30,7 @@ import com.junkfood.seal.ui.page.downloadv2.configure.PlaylistSelectionPage
 import com.junkfood.seal.ui.theme.SealTheme
 import com.junkfood.seal.util.DownloadUtil
 import com.junkfood.seal.util.PreferenceUtil
-import com.junkfood.seal.util.isValidHttpUrl
-import com.junkfood.seal.util.matchUrlFromSharedText
+import com.junkfood.seal.util.extractSharedUrl
 import com.junkfood.seal.util.setLanguage
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -42,30 +41,9 @@ private const val TAG = "QuickDownloadActivity"
 class QuickDownloadActivity : ComponentActivity() {
     private var sharedUrlCached: String = ""
 
-    private fun Intent.getSharedURL(): String? {
-        val intent = this
-
-        return when (intent.action) {
-            Intent.ACTION_VIEW -> {
-                intent.dataString?.trim()?.takeIf { isValidHttpUrl(it) }
-            }
-
-            Intent.ACTION_SEND -> {
-                intent.getStringExtra(Intent.EXTRA_TEXT)?.let { sharedContent ->
-                    intent.removeExtra(Intent.EXTRA_TEXT)
-                    matchUrlFromSharedText(sharedContent)
-                }
-            }
-
-            else -> {
-                null
-            }
-        }
-    }
-
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        val newUrl = intent.getSharedURL()
+        val newUrl = intent.extractSharedUrl(this)
         if (!newUrl.isNullOrEmpty()) {
             sharedUrlCached = newUrl
             val viewModel: DownloadDialogViewModel = getViewModel()
@@ -76,7 +54,7 @@ class QuickDownloadActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class, ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        intent.getSharedURL()?.let { sharedUrlCached = it }
+        intent.extractSharedUrl(this)?.let { sharedUrlCached = it }
 
         if (sharedUrlCached.isEmpty()) {
             finish()

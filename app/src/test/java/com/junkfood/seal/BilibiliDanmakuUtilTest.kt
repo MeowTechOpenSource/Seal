@@ -3,6 +3,7 @@ package com.junkfood.seal
 import com.junkfood.seal.util.DownloadUtil
 import com.junkfood.seal.util.FileUtil
 import com.junkfood.seal.util.SUBTITLE_REGEX
+import com.junkfood.seal.util.findURLsFromString
 import java.io.File
 import java.nio.file.Files
 import org.junit.Assert.assertEquals
@@ -60,5 +61,29 @@ class BilibiliDanmakuUtilTest {
         } finally {
             tempDir.deleteRecursively()
         }
+    }
+
+    @Test
+    fun `extracts bilibili urls and bv ids from shared text`() {
+        assertEquals(
+            listOf("https://b23.tv/abc123"),
+            findURLsFromString("【标题】 https://b23.tv/abc123】", firstMatchOnly = true),
+        )
+        assertEquals(
+            listOf("https://b23.tv/abc123?share_source=copy_web"),
+            findURLsFromString("【標題】https://b23.tv/abc123?share_source=copy_web，快來看看！", firstMatchOnly = true),
+        )
+        assertEquals(
+            listOf("https://b23.tv/abc123"),
+            findURLsFromString("Check this out: b23.tv/abc123", firstMatchOnly = true),
+        )
+        assertEquals(
+            listOf("https://www.bilibili.com/video/BV1xx411c7mD"),
+            findURLsFromString("www.bilibili.com/video/BV1xx411c7mD。", firstMatchOnly = true),
+        )
+        assertEquals(
+            listOf("https://www.bilibili.com/video/BV1xx411c7mD"),
+            findURLsFromString("BV1xx411c7mD", firstMatchOnly = true),
+        )
     }
 }

@@ -1,6 +1,7 @@
 package com.junkfood.seal.util
 
 import android.content.Context
+import android.content.Intent
 import android.widget.Toast
 import java.net.URI
 import androidx.annotation.MainThread
@@ -72,6 +73,10 @@ fun String.isNumberInRange(start: Int, end: Int): Boolean {
 
 private const val URL_REGEX_PATTERN =
     "https?://[\\w\\-._~:/?#\\[\\]@!$&'()*+,;=%]+"
+private const val SCHEMELESS_VIDEO_URL_PATTERN =
+    "(?i)(?:(?:www\\.|m\\.)?bilibili\\.(?:com|tv)/[\\w\\-._~:/?#\\[\\]@!$&'()*+,;=%]+|b23\\.tv/[A-Za-z0-9_-]+|(?:(?:www\\.|m\\.|music\\.)?youtube\\.com/[\\w\\-._~:/?#\\[\\]@!$&'()*+,;=%]+|youtu\\.be/[A-Za-z0-9_-]+))"
+private const val BILIBILI_BV_PATTERN = "\\bBV1[0-9A-Za-z]{9}\\b"
+private val TRAILING_URL_PUNCTUATION = charArrayOf('.', ',', ';', ')', ']', '>', '】', '。', '，', '！')
 
 fun isValidHttpUrl(url: String): Boolean {
     val trimmed = url.trim()
@@ -131,19 +136,71 @@ fun findURLsFromString(input: String, firstMatchOnly: Boolean = false): List<Str
     val pattern = Pattern.compile(URL_REGEX_PATTERN)
 
     with(pattern.matcher(input)) {
-        if (!firstMatchOnly) {
-            while (find()) {
-                val candidate = group().trimEnd('.', ',', ';', ')', ']', '>')
-                if (isValidHttpUrl(candidate)) result += candidate
-            }
-        } else {
-            if (find()) {
-                val candidate = group().trimEnd('.', ',', ';', ')', ']', '>')
-                if (isValidHttpUrl(candidate)) result += candidate
+        while (find()) {
+            val candidate = group().trimEnd(*TRAILING_URL_PUNCTUATION)
+            if (isValidHttpUrl(candidate)) {
+                result += candidate
+                if (firstMatchOnly) return result
             }
         }
     }
+
+    if (result.isEmpty()) {
+        val schemelessMatcher = Pattern.compile(SCHEMELESS_VIDEO_URL_PATTERN).matcher(input)
+        while (schemelessMatcher.find()) {
+            val candidate = "https://" + schemelessMatcher.group().trimEnd(*TRAILING_URL_PUNCTUATION)
+            if (isValidHttpUrl(candidate)) {
+                result += candidate
+                if (firstMatchOnly) return result
+            }
+        }
+    }
+
+    if (result.isEmpty()) {
+        val bvMatcher = Pattern.compile(BILIBILI_BV_PATTERN).matcher(input)
+        while (bvMatcher.find()) {
+            val candidate = "https://www.bilibili.com/video/${bvMatcher.group()}"
+            result += candidate
+            if (firstMatchOnly) return result
+        }
+    }
     return result
+}
+
+fun Intent.extractSharedUrl(context: Context): String? {
+    return when (action) {
+        Intent.ACTION_VIEW -> {
+            dataString?.trim()?.takeIf { isValidHttpUrl(it) }
+        }
+
+        Intent.ACTION_SEND -> {
+            val candidates = buildList {
+                getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.takeIf { it.isNotBlank() }?.let {
+                    add(it)
+                }
+                getCharSequenceExtra(Intent.EXTRA_SUBJECT)?.toString()?.takeIf { it.isNotBlank() }?.let {
+                    add(it)
+                }
+                clipData?.let { data ->
+                    for (i in 0 until data.itemCount) {
+                        data.getItemAt(i).coerceToText(context)?.toString()?.takeIf { it.isNotBlank() }?.let {
+                            add(it)
+                        }
+                    }
+                }
+            }
+            removeExtra(Intent.EXTRA_TEXT)
+            val combined = candidates.joinToString("\n")
+            if (combined.isBlank()) return null
+            val matched = findURLsFromString(combined, firstMatchOnly = true).firstOrNull()
+            if (matched == null) {
+                ToastUtil.makeToast(R.string.share_fail_msg)
+            }
+            matched
+        }
+
+        else -> null
+    }
 }
 
 fun connectWithDelimiter(vararg strings: String?, delimiter: String): String =

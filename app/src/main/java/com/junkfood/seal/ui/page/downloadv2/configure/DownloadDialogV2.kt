@@ -9,6 +9,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -77,6 +78,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
@@ -541,8 +543,12 @@ private fun ConfigurePage(
         }
     }
 
-    Column {
-        Column(modifier = modifier.padding(horizontal = 20.dp)) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier =
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
+        ) {
+            Column(modifier = modifier.padding(horizontal = 20.dp)) {
             Header(
                 modifier = Modifier.align(Alignment.CenterHorizontally),
                 title = stringResource(R.string.settings_before_download),
@@ -619,12 +625,16 @@ private fun ConfigurePage(
                     }
                 }
             }
+            }
+            var expanded by remember { mutableStateOf(false) }
+            ExpandableTitle(expanded = expanded, onClick = { expanded = !expanded }) {
+                settingChips()
+            }
         }
-        var expanded by remember { mutableStateOf(false) }
-        ExpandableTitle(expanded = expanded, onClick = { expanded = true }) { settingChips() }
 
+        HorizontalDivider(thickness = Dp.Hairline)
         ActionButtons(
-            modifier = Modifier.padding(horizontal = 20.dp),
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
             canProceed = canProceed,
             selectedType = selectedType,
             useFormatSelection = useFormatSelection,
@@ -690,8 +700,12 @@ fun ConfigurePagePlaylistVariant(
 
     var selectedType by remember(initialDownloadType) { mutableStateOf(initialDownloadType) }
 
-    Column {
-        Column(modifier = modifier.padding(horizontal = 20.dp)) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier =
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
+        ) {
+            Column(modifier = modifier.padding(horizontal = 20.dp)) {
             Header(
                 modifier = Modifier.align(Alignment.CenterHorizontally),
                 title = stringResource(R.string.settings_before_download),
@@ -716,22 +730,24 @@ fun ConfigurePagePlaylistVariant(
                 showEditIcon = true,
                 onEdit = { onPresetEdit(selectedType) },
             )
-        }
-        var expanded by remember { mutableStateOf(false) }
-        ExpandableTitle(expanded = expanded, onClick = { expanded = !expanded }) {
-            AdditionalSettings(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                isQuickDownload = false,
-                preference = preferences,
-                selectedType = selectedType,
-                onPreferenceUpdate = {
-                    onPreferencesUpdate(DownloadUtil.DownloadPreferences.createFromPreferences())
-                },
-            )
+            }
+            var expanded by remember { mutableStateOf(false) }
+            ExpandableTitle(expanded = expanded, onClick = { expanded = !expanded }) {
+                AdditionalSettings(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    isQuickDownload = false,
+                    preference = preferences,
+                    selectedType = selectedType,
+                    onPreferenceUpdate = {
+                        onPreferencesUpdate(DownloadUtil.DownloadPreferences.createFromPreferences())
+                    },
+                )
+            }
         }
 
+        HorizontalDivider(thickness = Dp.Hairline)
         ActionButtons(
-            modifier = Modifier.padding(horizontal = 20.dp),
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
             canProceed = true,
             selectedType = selectedType,
             useFormatSelection = false,
@@ -849,17 +865,20 @@ fun ExpandableTitle(
                     style = MaterialTheme.typography.labelLarge,
                 )
                 Spacer(modifier = Modifier.weight(1f))
-                if (!expanded) {
-                    Icon(
-                        imageVector = Icons.Outlined.ExpandMore,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
+                val rotation by
+                    animateFloatAsState(
+                        targetValue = if (expanded) 180f else 0f,
+                        label = "expand_chevron",
                     )
-                    Spacer(modifier = Modifier.width(32.dp))
-                }
+                Icon(
+                    imageVector = Icons.Outlined.ExpandMore,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp).rotate(rotation),
+                )
+                Spacer(modifier = Modifier.width(32.dp))
             }
             AnimatedVisibility(expanded) {
-                Column {
+                Column(modifier = Modifier.padding(bottom = 8.dp)) {
                     Spacer(Modifier.height(8.dp))
                     content()
                 }

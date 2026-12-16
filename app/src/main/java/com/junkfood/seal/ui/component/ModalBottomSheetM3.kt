@@ -3,9 +3,9 @@ package com.junkfood.seal.ui.component
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -36,9 +36,14 @@ fun SealModalBottomSheet(
         sheetState = sheetState,
         properties = properties,
     ) {
-        Column(modifier = Modifier.padding(paddingValues = contentPadding)) {
+        Column(
+            modifier =
+                Modifier.padding(paddingValues = contentPadding)
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(bottom = 16.dp)
+        ) {
             content()
-            Spacer(modifier = Modifier.height(28.dp))
         }
     }
 }

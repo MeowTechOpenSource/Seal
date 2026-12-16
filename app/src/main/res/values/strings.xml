@@ -474,4 +474,20 @@
     <string name="aspect_ratio_fill">Stretch to fill</string>
     <string name="details">Details</string>
     <string name="no_danmaku_loaded">No danmaku entries found in file</string>
+    <string name="update_available">Seal %s is available</string>
+    <string name="update_available_desc">Tap to view changelog and install the update</string>
+    <string name="pip_mode">Picture-in-Picture</string>
+    <string name="repeat_one">Loop video</string>
+    <string name="skip_intro">+85s</string>
+    <string name="sleep_timer">Sleep timer</string>
+    <string name="sleep_timer_off">Off</string>
+    <string name="sleep_timer_end_of_video">End of video</string>
+    <string name="sleep_timer_minutes">%d minutes</string>
+    <string name="background_play">Background play</string>
+    <string name="mirror_video">Mirror video</string>
+    <string name="media_stats">Media stats</string>
+    <string name="delete_task_confirm_msg">Remove \"%s\" from the download queue?</string>
+    <string name="delete_completed_confirm_msg">Remove %d completed items from the download queue?</string>
+    <string name="live_updates_channel_name">Live download progress</string>
+    <string name="pause">Pause</string>
 </resources>
