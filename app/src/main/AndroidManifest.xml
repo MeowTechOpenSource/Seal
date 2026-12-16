@@ -83,6 +83,12 @@
         </service>
 
         <activity
+            android:name=".player.PlayerActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:exported="false"
+            android:supportsPictureInPicture="true"
+            android:theme="@style/Theme.Seal" />
+        <activity
             android:name=".MainActivity"
             android:configChanges="orientation"
             android:exported="true"
