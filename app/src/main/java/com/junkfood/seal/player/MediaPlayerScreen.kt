@@ -1602,7 +1602,7 @@ fun MediaPlayerScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = stringResource(R.string.danmaku),
+                        text = "${stringResource(R.string.danmaku)} (${danmakuItems.size})",
                         style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.weight(1f),
                     )

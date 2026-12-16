@@ -2,6 +2,11 @@ package com.junkfood.seal
 
 import com.junkfood.seal.player.DanmakuMode
 import com.junkfood.seal.player.DanmakuParser
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.util.zip.Deflater
+import java.util.zip.DeflaterOutputStream
+import java.util.zip.GZIPOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -62,7 +67,7 @@ class DanmakuParserTest {
     }
 
     @Test
-    fun `rejects doctype xxe and returns empty list`() {
+    fun `rejects doctype and entity xxe and returns empty list`() {
         val xxeXml =
             """
             <?xml version="1.0"?>
@@ -70,7 +75,99 @@ class DanmakuParserTest {
             <i><d p="1.0,1,25,16777215">&xxe;</d></i>
             """.trimIndent()
 
-        val items = DanmakuParser.parseXmlString(xxeXml)
-        assertTrue(items.isEmpty())
+        assertTrue(DanmakuParser.parseXmlString(xxeXml).isEmpty())
+
+        val entityOnlyLower =
+            """
+            <?xml version="1.0"?>
+            <!entity xxe "boom">
+            <i><d p="1.0,1,25,16777215">hello</d></i>
+            """.trimIndent()
+
+        assertTrue(DanmakuParser.parseXmlString(entityOnlyLower).isEmpty())
+    }
+
+    @Test
+    fun `parses bom bilibili header extra attributes and single quotes`() {
+        val xml =
+            "\uFEFF" +
+                """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <i>
+                    <chatserver>chat.bilibili.com</chatserver>
+                    <chatid>123456789</chatid>
+                    <mission>0</mission>
+                    <maxlimit>1000</maxlimit>
+                    <state>0</state>
+                    <d id="99" p='1.5,1,25,16777215'>Single quote attr</d>
+                    <D p="4.0,5,25,16777215" user="test">Uppercase tag</D>
+                </i>
+                """.trimIndent()
+
+        val items = DanmakuParser.parseXmlString(xml)
+        assertEquals(2, items.size)
+        assertEquals(1_500L, items[0].timeMs)
+        assertEquals("Single quote attr", items[0].text)
+        assertEquals(4_000L, items[1].timeMs)
+        assertEquals(DanmakuMode.TOP_FIXED, items[1].mode)
+        assertEquals("Uppercase tag", items[1].text)
+    }
+
+    @Test
+    fun `handles illegal xml control chars and unescaped ampersands or brackets`() {
+        val xml =
+            "<i>" +
+                "<d p=\"1.0,1,25,16777215\">Hello\u0001World\u000B!</d>" +
+                "<d p=\"2.0,1,25,16777215\">Tom & Jerry <3\u001F</d>" +
+                "</i>"
+
+        val items = DanmakuParser.parseXmlString(xml)
+        assertEquals(2, items.size)
+        assertEquals("HelloWorld!", items[0].text)
+        assertEquals("Tom & Jerry <3", items[1].text)
+    }
+
+    @Test
+    fun `decodes numeric hex entities emoji and cdata`() {
+        val xml =
+            """
+            <i>
+                <d p="1.0,1,25,16777215">It&#39;s &#x2764; &#x1F600;</d>
+                <d p="2.0,1,25,16777215"><![CDATA[Raw <tag> & text]]></d>
+            </i>
+            """.trimIndent()
+
+        val items = DanmakuParser.parseXmlString(xml)
+        assertEquals(2, items.size)
+        assertEquals("It's ❤ 😀", items[0].text)
+        assertEquals("Raw <tag> & text", items[1].text)
+    }
+
+    @Test
+    fun `parses plain utf8 gzip and raw deflate input streams`() {
+        val xml =
+            """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <i><d p="5.0,1,25,16777215">Stream danmaku</d></i>
+            """.trimIndent()
+        val utf8Bytes = xml.toByteArray(Charsets.UTF_8)
+
+        val plainItems = DanmakuParser.parseXml(ByteArrayInputStream(utf8Bytes))
+        assertEquals(1, plainItems.size)
+        assertEquals("Stream danmaku", plainItems[0].text)
+
+        val gzipOut = ByteArrayOutputStream()
+        GZIPOutputStream(gzipOut).use { it.write(utf8Bytes) }
+        val gzipItems = DanmakuParser.parseXml(ByteArrayInputStream(gzipOut.toByteArray()))
+        assertEquals(1, gzipItems.size)
+        assertEquals("Stream danmaku", gzipItems[0].text)
+
+        val rawDeflateOut = ByteArrayOutputStream()
+        val deflater = Deflater(Deflater.DEFAULT_COMPRESSION, true)
+        DeflaterOutputStream(rawDeflateOut, deflater).use { it.write(utf8Bytes) }
+        deflater.end()
+        val deflateItems = DanmakuParser.parseXml(ByteArrayInputStream(rawDeflateOut.toByteArray()))
+        assertEquals(1, deflateItems.size)
+        assertEquals("Stream danmaku", deflateItems[0].text)
     }
 }
