@@ -65,10 +65,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.unit.dp
-import com.google.accompanist.permissions.ExperimentalPermissionsApi
-import com.google.accompanist.permissions.PermissionStatus
-import com.google.accompanist.permissions.rememberPermissionState
+import androidx.core.content.ContextCompat
 import com.junkfood.seal.App
 import com.junkfood.seal.util.makeToast
 import com.junkfood.seal.R
@@ -108,7 +108,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalPermissionsApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GeneralDownloadPreferences(onNavigateBack: () -> Unit, navigateToTemplate: () -> Unit) {
     val context = LocalContext.current
@@ -133,24 +133,31 @@ fun GeneralDownloadPreferences(onNavigateBack: () -> Unit, navigateToTemplate: (
         mutableStateOf(NotificationUtil.areNotificationsEnabled())
     }
 
-    val notificationPermission =
-        if (Build.VERSION.SDK_INT >= 33)
-            rememberPermissionState(permission = Manifest.permission.POST_NOTIFICATIONS) { status ->
-                if (!status) ToastUtil.makeToast(context.getString(R.string.permission_denied))
-                else isNotificationPermissionGranted = true
+    val notificationPermissionLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (!granted) {
+                context.makeToast(context.getString(R.string.permission_denied))
+            } else {
+                isNotificationPermissionGranted = true
             }
-        else null
+        }
 
     var useDownloadArchive by DOWNLOAD_ARCHIVE.booleanState
     var showClearArchiveDialog by remember { mutableStateOf(false) }
     var showNotificationDialog by remember { mutableStateOf(false) }
     var archiveFileContent by remember { mutableStateOf("") }
 
-    val storagePermission =
-        rememberPermissionState(permission = Manifest.permission.WRITE_EXTERNAL_STORAGE)
+    var isStoragePermissionGranted by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT > 29 ||
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.WRITE_EXTERNAL_STORAGE,
+                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        )
+    }
 
-    val isPermissionGranted =
-        Build.VERSION.SDK_INT > 29 || storagePermission.status == PermissionStatus.Granted
+    val isPermissionGranted = Build.VERSION.SDK_INT > 29 || isStoragePermissionGranted
 
     val scrollBehavior =
         TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
@@ -251,7 +258,13 @@ fun GeneralDownloadPreferences(onNavigateBack: () -> Unit, navigateToTemplate: (
                             else Icons.Outlined.NotificationsActive,
                         isChecked = downloadNotification && isNotificationPermissionGranted,
                         onClick = {
-                            if (notificationPermission?.status is PermissionStatus.Denied) {
+                            if (
+                                Build.VERSION.SDK_INT >= 33 &&
+                                    ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.POST_NOTIFICATIONS,
+                                    ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                            ) {
                                 showNotificationDialog = true
                             } else if (isNotificationPermissionGranted) {
                                 if (downloadNotification) NotificationUtil.cancelAllNotifications()
@@ -419,7 +432,9 @@ fun GeneralDownloadPreferences(onNavigateBack: () -> Unit, navigateToTemplate: (
         NotificationPermissionDialog(
             onDismissRequest = { showNotificationDialog = false },
             onPermissionGranted = {
-                notificationPermission?.launchPermissionRequest()
+                if (Build.VERSION.SDK_INT >= 33) {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
                 NOTIFICATION.updateBoolean(true)
                 downloadNotification = true
                 showNotificationDialog = false

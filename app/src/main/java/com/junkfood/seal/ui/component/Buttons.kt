@@ -16,6 +16,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -38,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.junkfood.seal.R
 import com.junkfood.seal.ui.page.settings.general.ytdlpReference
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun OutlinedButtonWithIcon(
     modifier: Modifier = Modifier,
@@ -49,6 +51,7 @@ fun OutlinedButtonWithIcon(
     OutlinedButton(
         modifier = modifier,
         onClick = onClick,
+        shapes = ButtonDefaults.shapes(),
         contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
         colors = ButtonDefaults.outlinedButtonColors(contentColor = contentColor),
     ) {
@@ -61,6 +64,7 @@ fun OutlinedButtonWithIcon(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TextButtonWithIcon(
     modifier: Modifier = Modifier,
@@ -74,6 +78,7 @@ fun TextButtonWithIcon(
         modifier = modifier,
         onClick = onClick,
         enabled = enabled,
+        shapes = ButtonDefaults.shapes(),
         contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
         colors = ButtonDefaults.textButtonColors(contentColor = contentColor),
     ) {
@@ -84,6 +89,7 @@ fun TextButtonWithIcon(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun FilledTonalButtonWithIcon(
     modifier: Modifier = Modifier,
@@ -95,6 +101,7 @@ fun FilledTonalButtonWithIcon(
     FilledTonalButton(
         modifier = modifier,
         onClick = onClick,
+        shapes = ButtonDefaults.shapes(),
         contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
         colors = colors,
     ) {
@@ -103,6 +110,7 @@ fun FilledTonalButtonWithIcon(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun FilledButtonWithIcon(
     modifier: Modifier = Modifier,
@@ -114,6 +122,7 @@ fun FilledButtonWithIcon(
     Button(
         modifier = modifier,
         onClick = onClick,
+        shapes = ButtonDefaults.shapes(),
         contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
         enabled = enabled,
     ) {

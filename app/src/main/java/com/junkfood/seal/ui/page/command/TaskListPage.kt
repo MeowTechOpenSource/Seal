@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material.ModalBottomSheetValue
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Cancel
@@ -38,6 +37,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -72,7 +72,7 @@ import com.junkfood.seal.ui.component.OutlinedButtonChip
 import com.junkfood.seal.ui.component.OutlinedButtonWithIcon
 import com.junkfood.seal.ui.component.PasteFromClipBoardButton
 import com.junkfood.seal.ui.component.SealDialog
-import com.junkfood.seal.ui.component.SealModalBottomSheetM2
+import com.junkfood.seal.ui.component.SealModalBottomSheet
 import com.junkfood.seal.ui.component.TaskStatus
 import com.junkfood.seal.ui.page.settings.command.CommandTemplateDialog
 import com.junkfood.seal.util.PreferenceUtil
@@ -90,11 +90,7 @@ fun TaskListPage(onNavigateBack: () -> Unit, onNavigateToDetail: (Int) -> Unit) 
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     var showBottomSheet by remember { mutableStateOf(false) }
-    val sheetState =
-        androidx.compose.material.rememberModalBottomSheetState(
-            skipHalfExpanded = true,
-            initialValue = ModalBottomSheetValue.Hidden,
-        )
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     Scaffold(
         modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -164,9 +160,11 @@ fun TaskListPage(onNavigateBack: () -> Unit, onNavigateToDetail: (Int) -> Unit) 
     BackHandler(showBottomSheet) { onDismissRequest() }
 
     if (showBottomSheet)
-        SealModalBottomSheetM2(
+        SealModalBottomSheet(
             sheetState = sheetState,
-            sheetContent = {
+            onDismissRequest = { showBottomSheet = false },
+            contentPadding = PaddingValues(horizontal = 24.dp),
+        ) {
                 val clipboardManager = LocalClipboardManager.current
 
                 var showTemplateSelectionDialog by remember { mutableStateOf(false) }
@@ -184,8 +182,8 @@ fun TaskListPage(onNavigateBack: () -> Unit, onNavigateToDetail: (Int) -> Unit) 
 
                 var url by remember { mutableStateOf("") }
 
-                LaunchedEffect(sheetState.targetValue) {
-                    if (sheetState.targetValue == ModalBottomSheetValue.Expanded)
+                LaunchedEffect(showBottomSheet) {
+                    if (showBottomSheet)
                         url = matchUrlFromString(clipboardManager.getText()?.text.toString(), true)
                 }
 
@@ -238,9 +236,8 @@ fun TaskListPage(onNavigateBack: () -> Unit, onNavigateToDetail: (Int) -> Unit) 
                         onDismissRequest = { showTemplateEditorDialog = false },
                     )
                 }
-            },
-        )
-}
+            }
+        }
 
 private fun Downloader.CustomCommandTask.State.toStatus(): TaskStatus =
     when (this) {

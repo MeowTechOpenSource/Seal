@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -26,22 +27,22 @@ import androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material.ModalBottomSheetValue
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.rememberModalBottomSheetState
-import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FloatingToolbarDefaults
+import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
-import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -50,6 +51,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
@@ -132,7 +134,7 @@ fun DownloadedVideoInfo.filterByExtractor(extractor: String?): Boolean {
 
 private const val TAG = "VideoListPage"
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun VideoListPage(viewModel: VideoListViewModel = koinViewModel(), onNavigateBack: () -> Unit) {
     val viewState by viewModel.stateFlow.collectAsStateWithLifecycle()
@@ -160,7 +162,7 @@ fun VideoListPage(viewModel: VideoListViewModel = koinViewModel(), onNavigateBac
 
     val fileSizeMap by
         viewModel.fileSizeMapFlow.collectAsStateWithLifecycle(initialValue = emptyMap())
-    val sheetState = rememberModalBottomSheetState(initialValue = ModalBottomSheetValue.Hidden)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val hostState = remember { SnackbarHostState() }
 
     var currentVideoInfo by remember { mutableStateOf(DownloadedVideoInfo()) }
@@ -284,7 +286,7 @@ fun VideoListPage(viewModel: VideoListViewModel = koinViewModel(), onNavigateBac
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            LargeTopAppBar(
+            LargeFlexibleTopAppBar(
                 title = {
                     Text(modifier = Modifier, text = stringResource(R.string.downloads_history))
                 },
@@ -371,46 +373,56 @@ fun VideoListPage(viewModel: VideoListViewModel = koinViewModel(), onNavigateBac
                 enter = expandVertically(),
                 exit = shrinkVertically(),
             ) {
-                BottomAppBar(modifier = Modifier) {
-                    val selectAllText = stringResource(R.string.select_all)
-                    TriStateCheckbox(
-                        modifier = Modifier.semantics { this.contentDescription = selectAllText },
-                        state = checkBoxState,
-                        onClick = {
-                            view.slightHapticFeedback()
-                            when (checkBoxState) {
-                                ToggleableState.On -> selectedItemIds.clear()
-                                else -> {
-                                    for (item in videoList) {
-                                        if (
-                                            !selectedItemIds.contains(item.id) &&
-                                                item.filterSort(viewState, filterSet)
-                                        ) {
-                                            selectedItemIds.add(item.id)
+                Box(
+                    modifier =
+                        Modifier.fillMaxWidth().padding(bottom = 16.dp).navigationBarsPadding(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    HorizontalFloatingToolbar(
+                        expanded = true,
+                        colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(),
+                    ) {
+                        val selectAllText = stringResource(R.string.select_all)
+                        TriStateCheckbox(
+                            modifier =
+                                Modifier.semantics { this.contentDescription = selectAllText },
+                            state = checkBoxState,
+                            onClick = {
+                                view.slightHapticFeedback()
+                                when (checkBoxState) {
+                                    ToggleableState.On -> selectedItemIds.clear()
+                                    else -> {
+                                        for (item in videoList) {
+                                            if (
+                                                !selectedItemIds.contains(item.id) &&
+                                                    item.filterSort(viewState, filterSet)
+                                            ) {
+                                                selectedItemIds.add(item.id)
+                                            }
                                         }
                                     }
                                 }
-                            }
-                        },
-                    )
-                    Text(
-                        modifier = Modifier.weight(1f),
-                        text =
-                            stringResource(R.string.multiselect_item_count)
-                                .format(selectedVideoCount.intValue, selectedAudioCount.intValue),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                    IconButton(
-                        onClick = {
-                            view.slightHapticFeedback()
-                            showRemoveMultipleItemsDialog = true
-                        },
-                        enabled = selectedItemIds.isNotEmpty(),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.DeleteSweep,
-                            contentDescription = stringResource(id = R.string.remove),
+                            },
                         )
+                        Text(
+                            modifier = Modifier.padding(horizontal = 8.dp),
+                            text =
+                                stringResource(R.string.multiselect_item_count)
+                                    .format(selectedVideoCount.intValue, selectedAudioCount.intValue),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                        IconButton(
+                            onClick = {
+                                view.slightHapticFeedback()
+                                showRemoveMultipleItemsDialog = true
+                            },
+                            enabled = selectedItemIds.isNotEmpty(),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.DeleteSweep,
+                                contentDescription = stringResource(id = R.string.remove),
+                            )
+                        }
                     }
                 }
             }

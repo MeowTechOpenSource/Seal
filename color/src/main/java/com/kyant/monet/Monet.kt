@@ -64,6 +64,18 @@ fun dynamicColorScheme(isLight: Boolean = !isSystemInDarkTheme()): ColorScheme {
             surfaceContainer = 94.n1,
             surfaceContainerHigh = 92.n1,
             surfaceContainerHighest = 90.n1,
+            primaryFixed = 90.a1,
+            primaryFixedDim = 80.a1,
+            onPrimaryFixed = 10.a1,
+            onPrimaryFixedVariant = 30.a1,
+            secondaryFixed = 90.a2,
+            secondaryFixedDim = 80.a2,
+            onSecondaryFixed = 10.a2,
+            onSecondaryFixedVariant = 30.a2,
+            tertiaryFixed = 90.a3,
+            tertiaryFixedDim = 80.a3,
+            onTertiaryFixed = 10.a3,
+            onTertiaryFixedVariant = 30.a3,
         )
     } else {
         darkColorScheme(
@@ -98,6 +110,18 @@ fun dynamicColorScheme(isLight: Boolean = !isSystemInDarkTheme()): ColorScheme {
             surfaceContainer = 12.n1,
             surfaceContainerHigh = 17.n1,
             surfaceContainerHighest = 22.n1,
+            primaryFixed = 90.a1,
+            primaryFixedDim = 80.a1,
+            onPrimaryFixed = 10.a1,
+            onPrimaryFixedVariant = 30.a1,
+            secondaryFixed = 90.a2,
+            secondaryFixedDim = 80.a2,
+            onSecondaryFixed = 10.a2,
+            onSecondaryFixedVariant = 30.a2,
+            tertiaryFixed = 90.a3,
+            tertiaryFixedDim = 80.a3,
+            onTertiaryFixed = 10.a3,
+            onTertiaryFixedVariant = 30.a3,
         )
     }
 }

@@ -34,10 +34,13 @@ import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Surface
@@ -394,6 +397,7 @@ fun CardStateIndicator(modifier: Modifier = Modifier, downloadState: Task.Downlo
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ListItemStateText(
     modifier: Modifier = Modifier,
@@ -456,17 +460,16 @@ fun ListItemStateText(
                 is FetchingInfo,
                 Idle,
                 ReadyWithInfo -> {
-                    CircularProgressIndicator(modifier = sizeModifier, strokeWidth = 2.5.dp)
+                    LoadingIndicator(modifier = sizeModifier)
                 }
                 is Running -> {
                     val progress = downloadState.progress
                     if (progress < 0f) {
-                        CircularProgressIndicator(modifier = sizeModifier, strokeWidth = 2.5.dp)
+                        LoadingIndicator(modifier = sizeModifier)
                     } else {
-                        CircularProgressIndicator(
+                        CircularWavyProgressIndicator(
                             progress = { progress },
                             modifier = sizeModifier,
-                            strokeWidth = 2.5.dp,
                         )
                     }
                 }
@@ -628,6 +631,7 @@ private fun PlayVideoButton(modifier: Modifier = Modifier, onClick: () -> Unit) 
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ProgressButton(modifier: Modifier = Modifier, progress: Float, onClick: () -> Unit) {
     val animatedProgress by
@@ -644,20 +648,18 @@ private fun ProgressButton(modifier: Modifier = Modifier, progress: Float, onCli
                 .size(IconButtonSize)
                 .clip(CircleShape)
                 .drawBehind { drawCircle(background) }
-                .clickable(onClickLabel = stringResource(R.string.restart), onClick = onClick)
+                .clickable(onClickLabel = stringResource(R.string.cancel), onClick = onClick)
     ) {
         if (progress < 0) {
-            CircularProgressIndicator(
+            LoadingIndicator(
                 modifier = Modifier.size(IconButtonSize).align(Alignment.Center),
                 color = ActionButtonContentColor,
-                trackColor = Color.Transparent,
             )
         } else {
-            CircularProgressIndicator(
-                { animatedProgress },
+            CircularWavyProgressIndicator(
+                progress = { animatedProgress },
                 modifier = Modifier.size(IconButtonSize).align(Alignment.Center),
                 color = ActionButtonContentColor,
-                gapSize = 0.dp,
                 trackColor = Color.Transparent,
             )
         }

@@ -11,9 +11,12 @@ import androidx.compose.material.icons.outlined.Cookie
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Spellcheck
 import androidx.compose.material.icons.outlined.Update
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.runtime.Composable
@@ -105,11 +108,8 @@ fun TroubleShootingPage(
                     description = ytdlpVersion,
                     leadingIcon = {
                         if (isUpdating) {
-                            CircularProgressIndicator(
-                                modifier =
-                                    Modifier.padding(start = 8.dp, end = 16.dp)
-                                        .size(24.dp)
-                                        .padding(2.dp)
+                            LoadingIndicator(
+                                modifier = Modifier.padding(start = 8.dp, end = 16.dp).size(24.dp)
                             )
                         } else {
                             Icon(

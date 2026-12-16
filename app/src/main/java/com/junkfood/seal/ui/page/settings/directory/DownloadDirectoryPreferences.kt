@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalPermissionsApi::class)
-
 package com.junkfood.seal.ui.page.settings.directory
 
 import android.Manifest
@@ -71,9 +69,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.google.accompanist.permissions.ExperimentalPermissionsApi
-import com.google.accompanist.permissions.PermissionStatus
-import com.google.accompanist.permissions.rememberPermissionState
+import androidx.core.content.ContextCompat
 import com.junkfood.seal.App
 import com.junkfood.seal.R
 import com.junkfood.seal.ui.common.booleanState
@@ -132,7 +128,7 @@ enum class Directory {
     CUSTOM_COMMAND,
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalPermissionsApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DownloadDirectoryPreferences(onNavigateBack: () -> Unit) {
 
@@ -177,8 +173,19 @@ fun DownloadDirectoryPreferences(onNavigateBack: () -> Unit) {
 
     var showOutputTemplateDialog by remember { mutableStateOf(false) }
 
-    val storagePermission =
-        rememberPermissionState(permission = Manifest.permission.WRITE_EXTERNAL_STORAGE)
+    var isStoragePermissionGranted by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT > 29 ||
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.WRITE_EXTERNAL_STORAGE,
+                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val storagePermissionLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            isStoragePermissionGranted = granted
+        }
     val showDirectoryAlert =
         Build.VERSION.SDK_INT >= 30 &&
             !Environment.isExternalStorageManager() &&
@@ -226,9 +233,9 @@ fun DownloadDirectoryPreferences(onNavigateBack: () -> Unit) {
 
     fun openDirectoryChooser(directory: Directory = Directory.VIDEO) {
         editingDirectory = directory
-        if (Build.VERSION.SDK_INT > 29 || storagePermission.status == PermissionStatus.Granted)
+        if (Build.VERSION.SDK_INT > 29 || isStoragePermissionGranted)
             launcher.launch(null)
-        else storagePermission.launchPermissionRequest()
+        else storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
     }
 
     Scaffold(

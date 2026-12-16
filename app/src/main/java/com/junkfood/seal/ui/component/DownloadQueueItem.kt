@@ -24,7 +24,9 @@ import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.UnfoldMore
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -248,16 +250,14 @@ fun CustomCommandTaskItem(
                                     animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
                                 )
                             if (progress < 0)
-                                CircularProgressIndicator(
+                                LoadingIndicator(
                                     modifier = Modifier.padding(8.dp).size(24.dp),
-                                    strokeWidth = 5.dp,
                                     color = accentColor,
                                 )
                             else
-                                CircularProgressIndicator(
+                                CircularWavyProgressIndicator(
+                                    progress = { animatedProgress },
                                     modifier = Modifier.padding(8.dp).size(24.dp),
-                                    strokeWidth = 5.dp,
-                                    progress = animatedProgress,
                                     color = accentColor,
                                 )
                         }

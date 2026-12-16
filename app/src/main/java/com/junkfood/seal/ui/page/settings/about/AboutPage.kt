@@ -3,7 +3,6 @@ package com.junkfood.seal.ui.page.settings.about
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.text.ClickableText
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Description
@@ -37,11 +36,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.UrlAnnotation
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.tooling.preview.Preview
 import com.junkfood.seal.App
 import com.junkfood.seal.App.Companion.packageInfo
@@ -219,22 +220,28 @@ fun AutoUpdateUnavailableDialog(onDismissRequest: () -> Unit = {}) {
     val text = stringResource(id = R.string.auto_update_disabled_msg, "F-Droid", hyperLinkText)
 
     val annotatedString = buildAnnotatedString {
-        append(text)
         val startIndex = text.indexOf(hyperLinkText)
-        val endIndex = startIndex + hyperLinkText.length
-        addUrlAnnotation(
-            UrlAnnotation("https://github.com/MeowTechOpenSource/Seal/releases/latest"),
-            start = startIndex,
-            end = endIndex,
-        )
-        addStyle(
-            SpanStyle(
-                color = MaterialTheme.colorScheme.tertiary,
-                textDecoration = TextDecoration.Underline,
-            ),
-            start = startIndex,
-            end = endIndex,
-        )
+        if (startIndex >= 0) {
+            append(text.substring(0, startIndex))
+            withLink(
+                LinkAnnotation.Url(
+                    url = "https://github.com/MeowTechOpenSource/Seal/releases/latest",
+                    styles =
+                        TextLinkStyles(
+                            style =
+                                SpanStyle(
+                                    color = MaterialTheme.colorScheme.tertiary,
+                                    textDecoration = TextDecoration.Underline,
+                                )
+                        ),
+                )
+            ) {
+                append(hyperLinkText)
+            }
+            append(text.substring(startIndex + hyperLinkText.length))
+        } else {
+            append(text)
+        }
     }
     AlertDialog(
         onDismissRequest = onDismissRequest,
@@ -249,17 +256,11 @@ fun AutoUpdateUnavailableDialog(onDismissRequest: () -> Unit = {}) {
             )
         },
         text = {
-            ClickableText(
+            Text(
                 text = annotatedString,
-                onClick = { index ->
-                    annotatedString.getUrlAnnotations(index, index).firstOrNull()?.let {
-                        hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
-                        uriHandler.openUri(it.item.url)
-                    }
-                },
                 style =
                     MaterialTheme.typography.bodyMedium.copy(
-                        MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     ),
             )
         },

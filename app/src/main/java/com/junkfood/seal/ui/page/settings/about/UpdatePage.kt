@@ -12,11 +12,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Update
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -186,6 +187,7 @@ fun UpdatePage(onNavigateBack: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ProgressIndicatorButton(
     modifier: Modifier = Modifier,
@@ -197,14 +199,12 @@ fun ProgressIndicatorButton(
     FilledTonalButton(
         modifier = modifier,
         onClick = onClick,
+        shapes = ButtonDefaults.shapes(),
         contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
     ) {
         if (isLoading)
             Box(modifier = Modifier.size(18.dp)) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(16.dp).align(Alignment.Center),
-                    strokeWidth = 3.dp,
-                )
+                LoadingIndicator(modifier = Modifier.size(18.dp).align(Alignment.Center))
             }
         else Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(18.dp))
         Text(text = text, modifier = Modifier.padding(start = 8.dp))
