@@ -40,11 +40,13 @@ class CookiesViewModel : ViewModel() {
 
     fun generateNewCookies(content: String) {
         viewModelScope.launch(Dispatchers.IO) {
-            mutableStateFlow.update {
-                val newProfile = it.editingCookieProfile.copy(content = content)
+            val newProfile = state.editingCookieProfile.copy(content = content)
+            if (newProfile.id == NEW_PROFILE_ID) {
+                DatabaseUtil.insertCookieProfile(newProfile)
+            } else {
                 DatabaseUtil.updateCookieProfile(newProfile)
-                it.copy(editingCookieProfile = newProfile)
             }
+            mutableStateFlow.update { it.copy(editingCookieProfile = newProfile) }
         }
     }
 

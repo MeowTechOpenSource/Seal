@@ -132,14 +132,20 @@ fun CookieProfilePage(
     var showEditDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
 
-    DisposableEffect(shouldUpdateCookies) {
-        scope.launch(Dispatchers.IO) {
-            DownloadUtil.getCookieListFromDatabase().getOrNull()?.let {
-                cookieList = it
-                FileUtil.writeContentToFile(it.toCookiesFileContent(), context.getCookiesFile())
+    LaunchedEffect(shouldUpdateCookies) {
+        val updatedList =
+            withContext(Dispatchers.IO) {
+                DownloadUtil.getCookieListFromDatabase().getOrNull().also { list ->
+                    val file = context.getCookiesFile()
+                    if (list.isNullOrEmpty()) {
+                        file.delete()
+                    } else {
+                        FileUtil.writeContentToFile(list.toCookiesFileContent(), file)
+                    }
+                }
             }
-        }
-        onDispose { shouldUpdateCookies = false }
+        cookieList = updatedList.orEmpty()
+        shouldUpdateCookies = false
     }
 
     val exportLauncher =
@@ -183,11 +189,6 @@ fun CookieProfilePage(
                             USER_AGENT.updateBoolean(boolean)
                         }
                         DropdownMenuItem(
-                            modifier =
-                                Modifier.toggleable(
-                                    value = userAgent,
-                                    onValueChange = ::toggleUserAgent,
-                                ),
                             leadingIcon = {
                                 Checkbox(
                                     checked = userAgent,
@@ -196,7 +197,7 @@ fun CookieProfilePage(
                                 )
                             },
                             text = { Text(stringResource(id = R.string.ua_header)) },
-                            onClick = ::toggleUserAgent,
+                            onClick = { toggleUserAgent() },
                         )
                         DropdownMenuItem(
                             leadingIcon = { Icon(Icons.Outlined.FileCopy, null) },
@@ -311,9 +312,16 @@ fun CookieProfilePage(
     if (showClearCookieDialog) {
         ClearCookiesDialog(onDismissRequest = { showClearCookieDialog = false }) {
             view.slightHapticFeedback()
-            scope
-                .launch(Dispatchers.IO) { CookieManager.getInstance().removeAllCookies(null) }
-                .invokeOnCompletion { shouldUpdateCookies = true }
+            CookieManager.getInstance().run {
+                removeAllCookies {
+                    flush()
+                    scope.launch(Dispatchers.IO) {
+                        context.getCookiesFile().delete()
+                    }
+                    cookieList = emptyList()
+                    shouldUpdateCookies = true
+                }
+            }
         }
     }
 }
@@ -352,6 +360,7 @@ fun CookieGeneratorDialog(
 
                 TextButtonWithIcon(
                     onClick = { navigateToCookieGeneratorPage() },
+                    enabled = url.isNotBlank(),
                     icon = Icons.Outlined.GeneratingTokens,
                     text = stringResource(id = R.string.generate_new_cookies),
                 )

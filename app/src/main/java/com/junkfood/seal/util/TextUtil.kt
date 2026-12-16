@@ -2,6 +2,7 @@ package com.junkfood.seal.util
 
 import android.content.Context
 import android.widget.Toast
+import java.net.URI
 import androidx.annotation.MainThread
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
@@ -70,7 +71,16 @@ fun String.isNumberInRange(start: Int, end: Int): Boolean {
 }
 
 private const val URL_REGEX_PATTERN =
-    "(http|https)://[\\w\\-_]+(\\.[\\w\\-_]+)+([\\w\\-.,@?^=%&:/~+#]*[\\w\\-@?^=%&/~+#])?"
+    "https?://[\\w\\-._~:/?#\\[\\]@!$&'()*+,;=%]+"
+
+fun isValidHttpUrl(url: String): Boolean {
+    val trimmed = url.trim()
+    if (trimmed.isEmpty() || trimmed.startsWith("-")) return false
+    if (trimmed.any { it.isWhitespace() || it.isISOControl() }) return false
+    val uri = runCatching { URI(trimmed) }.getOrNull() ?: return false
+    val scheme = uri.scheme?.lowercase()
+    return (scheme == "http" || scheme == "https") && !uri.host.isNullOrBlank()
+}
 
 fun String.isNumberInRange(range: IntRange): Boolean = this.isNumberInRange(range.first, range.last)
 
@@ -123,10 +133,14 @@ fun findURLsFromString(input: String, firstMatchOnly: Boolean = false): List<Str
     with(pattern.matcher(input)) {
         if (!firstMatchOnly) {
             while (find()) {
-                result += group()
+                val candidate = group().trimEnd('.', ',', ';', ')', ']', '>')
+                if (isValidHttpUrl(candidate)) result += candidate
             }
         } else {
-            if (find()) result += (group())
+            if (find()) {
+                val candidate = group().trimEnd('.', ',', ';', ')', ']', '>')
+                if (isValidHttpUrl(candidate)) result += candidate
+            }
         }
     }
     return result

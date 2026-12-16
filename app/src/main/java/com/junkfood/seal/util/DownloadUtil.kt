@@ -11,6 +11,7 @@ import com.junkfood.seal.App
 import com.junkfood.seal.App.Companion.audioDownloadDir
 import com.junkfood.seal.App.Companion.context
 import com.junkfood.seal.App.Companion.videoDownloadDir
+import com.junkfood.seal.BuildConfig
 import com.junkfood.seal.Downloader
 import com.junkfood.seal.Downloader.onProcessEnded
 import com.junkfood.seal.Downloader.onProcessStarted
@@ -22,8 +23,8 @@ import com.junkfood.seal.R
 import com.junkfood.seal.database.objects.CommandTemplate
 import com.junkfood.seal.database.objects.DownloadedVideoInfo
 import com.junkfood.seal.ui.page.settings.network.Cookie
+import com.junkfood.seal.util.FileUtil.createUniqueConfigFile
 import com.junkfood.seal.util.FileUtil.getArchiveFile
-import com.junkfood.seal.util.FileUtil.getConfigFile
 import com.junkfood.seal.util.FileUtil.getCookiesFile
 import com.junkfood.seal.util.FileUtil.getExternalTempDir
 import com.junkfood.seal.util.FileUtil.getFileName
@@ -42,6 +43,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.io.File
 import java.util.Locale
 
 object DownloadUtil {
@@ -87,10 +89,14 @@ object DownloadUtil {
     fun getPlaylistOrVideoInfo(
         playlistURL: String,
         downloadPreferences: DownloadPreferences = DownloadPreferences.createFromPreferences(),
-    ): Result<YoutubeDLInfo> =
-        YoutubeDL.runCatching {
+        taskKey: String = playlistURL,
+    ): Result<YoutubeDLInfo> {
+        if (!isValidHttpUrl(playlistURL)) {
+            return Result.failure(IllegalArgumentException("Invalid URL"))
+        }
+        return YoutubeDL.runCatching {
             ToastUtil.makeToastSuspend(context.getString(R.string.fetching_playlist_info))
-            val request = YoutubeDLRequest(playlistURL)
+            val request = YoutubeDLRequest(playlistURL.trim())
             with(request) {
                 //            addOption("--compat-options", "no-youtube-unavailable-videos")
                 addOption("--flat-playlist")
@@ -116,14 +122,16 @@ object DownloadUtil {
                         addOption("--restrict-filenames")
                     }
                 }
+                addOption("--")
             }
-            execute(request, playlistURL).out.run {
+            execute(request, taskKey).out.run {
                 val playlistInfo = jsonFormat.decodeFromString<PlaylistResult>(this)
                 if (playlistInfo.type != "playlist") {
                     jsonFormat.decodeFromString<VideoInfo>(this)
                 } else playlistInfo
             }
         }
+    }
 
     @CheckResult
     private fun getVideoInfo(
@@ -143,9 +151,12 @@ object DownloadUtil {
         taskKey: String? = null,
         preferences: DownloadPreferences = DownloadPreferences.createFromPreferences(),
     ): Result<VideoInfo> {
+        if (!isValidHttpUrl(url)) {
+            return Result.failure(IllegalArgumentException("Invalid URL"))
+        }
         with(preferences) {
             val request =
-                YoutubeDLRequest(url).apply {
+                YoutubeDLRequest(url.trim()).apply {
                     addOption("-o", BASENAME)
                     if (restrictFilenames) {
                         addOption("--restrict-filenames")
@@ -181,6 +192,7 @@ object DownloadUtil {
                     addOption("-R", "1")
                     addOption("--no-playlist")
                     addOption("--socket-timeout", "5")
+                    addOption("--")
                 }
             return getVideoInfo(request, taskKey)
         }
@@ -382,7 +394,7 @@ object DownloadUtil {
                 null,
                 OPEN_READONLY,
             )
-            .run {
+            .use { db ->
                 val projection =
                     arrayOf(
                         CookieScheme.HOST,
@@ -393,30 +405,34 @@ object DownloadUtil {
                         CookieScheme.SECURE,
                     )
                 val cookieList = mutableListOf<Cookie>()
-                query("cookies", projection, null, null, null, null, null).run {
-                    while (moveToNext()) {
-                        val expiry = getLong(getColumnIndexOrThrow(CookieScheme.EXPIRY))
-                        val name = getString(getColumnIndexOrThrow(CookieScheme.NAME))
-                        val value = getString(getColumnIndexOrThrow(CookieScheme.VALUE))
-                        val path = getString(getColumnIndexOrThrow(CookieScheme.PATH))
-                        val secure = getLong(getColumnIndexOrThrow(CookieScheme.SECURE)) == 1L
-                        val hostKey = getString(getColumnIndexOrThrow(CookieScheme.HOST))
+                db.query("cookies", projection, null, null, null, null, null).use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val rawExpiry = cursor.getLong(cursor.getColumnIndexOrThrow(CookieScheme.EXPIRY))
+                        val name = cursor.getString(cursor.getColumnIndexOrThrow(CookieScheme.NAME)) ?: ""
+                        val value = cursor.getString(cursor.getColumnIndexOrThrow(CookieScheme.VALUE)) ?: ""
+                        val path = cursor.getString(cursor.getColumnIndexOrThrow(CookieScheme.PATH)) ?: "/"
+                        val secure = cursor.getLong(cursor.getColumnIndexOrThrow(CookieScheme.SECURE)) == 1L
+                        val hostKey = cursor.getString(cursor.getColumnIndexOrThrow(CookieScheme.HOST))
+                        if (hostKey.isNullOrBlank()) continue
 
-                        val host = if (hostKey[0] != '.') ".$hostKey" else hostKey
+                        val includeSubdomains = hostKey.startsWith(".")
+                        // Chromium stores expires_utc as microseconds since 1601-01-01
+                        val unixExpiry =
+                            if (rawExpiry <= 0L) 0L
+                            else ((rawExpiry / 1_000_000L) - 11_644_473_600L).coerceAtLeast(0L)
                         cookieList.add(
                             Cookie(
-                                domain = host,
+                                domain = hostKey,
+                                includeSubdomains = includeSubdomains,
                                 name = name,
                                 value = value,
                                 path = path,
                                 secure = secure,
-                                expiry = expiry,
+                                expiry = unixExpiry,
                             )
                         )
                     }
-                    close()
                 }
-                close()
                 cookieList
             }
     }
@@ -560,6 +576,7 @@ object DownloadUtil {
         id: String,
         preferences: DownloadPreferences,
         playlistUrl: String,
+        tempFiles: MutableList<File>,
     ): YoutubeDLRequest =
         this.apply {
             with(preferences) {
@@ -609,7 +626,8 @@ object DownloadUtil {
                     addOption("--convert-thumbnails", "jpg")
 
                     if (cropArtwork) {
-                        val configFile = context.getConfigFile(id)
+                        val configFile = context.createUniqueConfigFile()
+                        tempFiles.add(configFile)
                         FileUtil.writeContentToFile(CROP_ARTWORK_COMMAND, configFile)
                         addOption("--config", configFile.absolutePath)
                     }
@@ -670,13 +688,19 @@ object DownloadUtil {
 
         with(downloadPreferences) {
             val url =
-                playlistUrl.ifEmpty {
-                    videoInfo.originalUrl
-                        ?: videoInfo.webpageUrl
-                        ?: return Result.failure(
-                            Throwable(context.getString(R.string.fetch_info_error_msg))
-                        )
-                }
+                playlistUrl
+                    .ifEmpty {
+                        videoInfo.originalUrl
+                            ?: videoInfo.webpageUrl
+                            ?: return Result.failure(
+                                Throwable(context.getString(R.string.fetch_info_error_msg))
+                            )
+                    }
+                    .trim()
+            if (!isValidHttpUrl(url)) {
+                return Result.failure(IllegalArgumentException("Invalid URL"))
+            }
+            val tempConfigFiles = mutableListOf<File>()
             val request = YoutubeDLRequest(url)
             val pathBuilder = StringBuilder()
             val outputBuilder = StringBuilder()
@@ -742,6 +766,7 @@ object DownloadUtil {
                             id = videoInfo.id,
                             preferences = downloadPreferences,
                             playlistUrl = playlistUrl,
+                            tempFiles = tempConfigFiles,
                         )
                     } else {
                         if (privateDirectory) pathBuilder.append(App.privateDownloadDir)
@@ -757,7 +782,7 @@ object DownloadUtil {
                         addOption("--convert-thumbnails", "png")
                     }
                     if (subdirectoryExtractor) {
-                        pathBuilder.append("/${videoInfo.extractorKey}")
+                        pathBuilder.append("/${FileUtil.sanitizePathSegment(videoInfo.extractorKey)}")
                     }
 
                     if (sdcard) {
@@ -793,12 +818,29 @@ object DownloadUtil {
                         }
 
                     addOption("-o", outputBuilder.append(output).toString())
+                    addOption("--")
 
-                    for (s in request.buildCommand()) Log.d(TAG, s)
+                    if (BuildConfig.DEBUG) {
+                        val cmd = request.buildCommand()
+                        var redactNext = false
+                        for (s in cmd) {
+                            if (redactNext) {
+                                Log.d(TAG, "<redacted>")
+                                redactNext = false
+                            } else {
+                                Log.d(TAG, s)
+                                redactNext = s in setOf("--proxy", "--cookies", "--add-header")
+                            }
+                        }
+                    }
                 }
                 .runCatching {
-                    YoutubeDL.getInstance()
-                        .execute(request = this, processId = taskId, callback = progressCallback)
+                    try {
+                        YoutubeDL.getInstance()
+                            .execute(request = this, processId = taskId, callback = progressCallback)
+                    } finally {
+                        tempConfigFiles.forEach { it.delete() }
+                    }
                 }
                 .onFailure { th ->
                     return if (
@@ -880,8 +922,16 @@ object DownloadUtil {
         preferences: DownloadPreferences,
         progressCallback: ((Float, Long, String) -> Unit),
     ): Result<YoutubeDLResponse> {
-        val urlList = urlString.split(Regex("[\n ]")).filter { it.isNotBlank() }
+        val urlList =
+            urlString
+                .split(Regex("[\\s]+"))
+                .map { it.trim() }
+                .filter { it.isNotEmpty() && isValidHttpUrl(it) }
+        if (urlList.isEmpty()) {
+            return Result.failure(IllegalArgumentException("No valid HTTP/HTTPS URLs provided"))
+        }
 
+        val configFile = context.createUniqueConfigFile()
         val request =
             with(preferences) {
                 YoutubeDLRequest(urlList).apply {
@@ -898,18 +948,22 @@ object DownloadUtil {
                     }
                     addOption(
                         "--config-locations",
-                        FileUtil.writeContentToFile(template.template, context.getConfigFile())
-                            .absolutePath,
+                        FileUtil.writeContentToFile(template.template, configFile).absolutePath,
                     )
                     if (cookies) {
                         enableCookies(userAgentString)
                     }
+                    addOption("--")
                 }
             }
 
         return runCatching {
-            YoutubeDL.getInstance()
-                .execute(request = request, processId = taskId, callback = progressCallback)
+            try {
+                YoutubeDL.getInstance()
+                    .execute(request = request, processId = taskId, callback = progressCallback)
+            } finally {
+                configFile.delete()
+            }
         }
     }
 
@@ -921,8 +975,16 @@ object DownloadUtil {
         downloadPreferences.run {
             val taskId = Downloader.makeKey(url = url, templateName = template.name)
             val notificationId = taskId.toNotificationId()
-            val urlList = url.split(Regex("[\n ]")).filter { it.isNotBlank() }
+            val urlList =
+                url.split(Regex("[\\s]+"))
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() && isValidHttpUrl(it) }
+            if (urlList.isEmpty()) {
+                ToastUtil.makeToastSuspend(context.getString(R.string.share_fail_msg))
+                return
+            }
 
+            val configFile = context.createUniqueConfigFile()
             ToastUtil.makeToastSuspend(context.getString(R.string.start_execute))
             val request =
                 YoutubeDLRequest(urlList).apply {
@@ -939,38 +1001,42 @@ object DownloadUtil {
                     }
                     addOption(
                         "--config-locations",
-                        FileUtil.writeContentToFile(template.template, context.getConfigFile())
-                            .absolutePath,
+                        FileUtil.writeContentToFile(template.template, configFile).absolutePath,
                     )
                     if (cookies) {
                         enableCookies(userAgentString)
                     }
+                    addOption("--")
                 }
 
             onProcessStarted()
             withContext(Dispatchers.Main) { onTaskStarted(template, url) }
             runCatching {
-                    val response =
-                        YoutubeDL.getInstance().execute(request = request, processId = taskId) {
-                            progress,
-                            _,
-                            text ->
-                            NotificationUtil.makeNotificationForCustomCommand(
-                                notificationId = notificationId,
-                                taskId = taskId,
-                                progress = progress.toInt(),
-                                templateName = template.name,
-                                taskUrl = url,
-                                text = text,
-                            )
-                            Downloader.updateTaskOutput(
-                                template = template,
-                                url = url,
-                                line = text,
-                                progress = progress,
-                            )
-                        }
-                    onTaskEnded(template, url, response.out + "\n" + response.err)
+                    try {
+                        val response =
+                            YoutubeDL.getInstance().execute(request = request, processId = taskId) {
+                                progress,
+                                _,
+                                text ->
+                                NotificationUtil.makeNotificationForCustomCommand(
+                                    notificationId = notificationId,
+                                    taskId = taskId,
+                                    progress = progress.toInt(),
+                                    templateName = template.name,
+                                    taskUrl = url,
+                                    text = text,
+                                )
+                                Downloader.updateTaskOutput(
+                                    template = template,
+                                    url = url,
+                                    line = text,
+                                    progress = progress,
+                                )
+                            }
+                        onTaskEnded(template, url, response.out + "\n" + response.err)
+                    } finally {
+                        configFile.delete()
+                    }
                 }
                 .onFailure {
                     it.printStackTrace()

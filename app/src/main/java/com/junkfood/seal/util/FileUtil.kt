@@ -15,6 +15,7 @@ import androidx.documentfile.provider.DocumentFile
 import com.junkfood.seal.App.Companion.context
 import com.junkfood.seal.R
 import java.io.File
+import java.util.UUID
 import okhttp3.internal.closeQuietly
 
 const val AUDIO_REGEX = "(mp3|aac|opus|m4a)$"
@@ -175,9 +176,32 @@ object FileUtil {
         return count
     }
 
-    fun Context.getConfigDirectory(): File = cacheDir
+    fun sanitizePathSegment(raw: String?, fallback: String = "item"): String {
+        val cleaned =
+            raw.orEmpty()
+                .replace(Regex("[^A-Za-z0-9_-]"), "_")
+                .trim('_')
+                .take(64)
+        return cleaned.ifEmpty { fallback }
+    }
 
-    fun Context.getConfigFile(suffix: String = "") = File(getConfigDirectory(), "config$suffix.txt")
+    fun resolveSafely(baseDir: File, segment: String): File {
+        val safeSegment = sanitizePathSegment(segment)
+        val baseCanonical = baseDir.canonicalFile
+        val candidate = File(baseCanonical, safeSegment).canonicalFile
+        require(candidate.path.startsWith(baseCanonical.path + File.separator)) {
+            "Resolved path escapes base directory"
+        }
+        return candidate
+    }
+
+    fun Context.getConfigDirectory(): File = File(filesDir, "internal").apply { mkdirs() }
+
+    fun Context.getConfigFile(suffix: String = "") =
+        File(getConfigDirectory(), "config_${sanitizePathSegment(suffix, "default")}.txt")
+
+    fun Context.createUniqueConfigFile(): File =
+        File(getConfigDirectory(), "config_${UUID.randomUUID()}.txt")
 
     fun Context.getCookiesFile() = File(getConfigDirectory(), "cookies.txt")
 
@@ -188,7 +212,9 @@ object FileUtil {
         }
 
     fun Context.getSdcardTempDir(child: String?): File =
-        getExternalTempDir().run { child?.let { resolve(it) } ?: this }
+        getExternalTempDir().run {
+            if (child.isNullOrBlank()) this else resolveSafely(this, child)
+        }
 
     fun Context.getArchiveFile(): File = filesDir.createEmptyFile("archive.txt").getOrThrow()
 

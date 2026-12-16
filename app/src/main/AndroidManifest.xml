@@ -30,7 +30,7 @@
 
     <application
         android:name=".App"
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:enableOnBackInvokedCallback="true"
         android:extractNativeLibs="true"
         android:icon="@mipmap/ic_launcher"
@@ -43,6 +43,7 @@
             android:name=".CrashReportActivity"
             android:exported="false"
             android:label="CrashReportActivity"
+            android:process=":crash"
             android:theme="@style/Theme.Seal" />
         <activity
             android:name=".QuickDownloadActivity"
@@ -75,7 +76,11 @@
             android:name=".DownloadService"
             android:enabled="true"
             android:exported="false"
-            android:foregroundServiceType="specialUse" />
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-initiated media downloads via yt-dlp" />
+        </service>
 
         <activity
             android:name=".MainActivity"
@@ -128,7 +133,9 @@
                 android:resource="@xml/provider_paths" />
         </provider>
 
-        <receiver android:name=".NotificationActionReceiver" />
+        <receiver
+            android:name=".NotificationActionReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>

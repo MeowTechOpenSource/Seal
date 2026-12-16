@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.util.Log
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebView
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -29,6 +30,7 @@ import com.google.accompanist.web.rememberWebViewState
 import com.google.android.material.R
 import com.junkfood.seal.util.PreferenceUtil.updateString
 import com.junkfood.seal.util.USER_AGENT_STRING
+import com.junkfood.seal.util.isValidHttpUrl
 import com.junkfood.seal.util.connectWithDelimiter
 
 private const val TAG = "WebViewPage"
@@ -49,16 +51,16 @@ data class Cookie(
     ) : this(domain = url.toDomain(), name = name, value = value)
 
     fun toNetscapeCookieString(): String {
-        return connectWithDelimiter(
-            domain,
-            includeSubdomains.toString().uppercase(),
-            path,
-            secure.toString().uppercase(),
-            expiry.toString(),
-            name,
-            value,
-            delimiter = "\u0009",
-        )
+        return listOf(
+                domain,
+                includeSubdomains.toString().uppercase(),
+                path,
+                secure.toString().uppercase(),
+                expiry.toString(),
+                name,
+                value,
+            )
+            .joinToString(separator = "\t")
     }
 }
 
@@ -84,7 +86,8 @@ fun WebViewPage(cookiesViewModel: CookiesViewModel, onDismissRequest: () -> Unit
 
     val cookieManager = CookieManager.getInstance()
     val cookieSet = remember { mutableSetOf<Cookie>() }
-    val websiteUrl = state.editingCookieProfile.url
+    val rawWebsiteUrl = state.editingCookieProfile.url
+    val websiteUrl = if (isValidHttpUrl(rawWebsiteUrl)) rawWebsiteUrl.trim() else "about:blank"
     val webViewState = rememberWebViewState(websiteUrl)
 
     Scaffold(
@@ -119,7 +122,8 @@ fun WebViewPage(cookiesViewModel: CookiesViewModel, onDismissRequest: () -> Unit
                     view: WebView?,
                     request: WebResourceRequest?,
                 ): Boolean {
-                    return if (request?.url?.scheme?.contains("http") == true)
+                    val scheme = request?.url?.scheme?.lowercase()
+                    return if (scheme == "http" || scheme == "https")
                         super.shouldOverrideUrlLoading(view, request)
                     else true
                 }
@@ -135,9 +139,12 @@ fun WebViewPage(cookiesViewModel: CookiesViewModel, onDismissRequest: () -> Unit
             factory = { context ->
                 WebView(context).apply {
                     settings.run {
-                        javaScriptCanOpenWindowsAutomatically = true
+                        javaScriptCanOpenWindowsAutomatically = false
                         javaScriptEnabled = true
                         domStorageEnabled = true
+                        allowFileAccess = false
+                        allowContentAccess = false
+                        mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                         USER_AGENT_STRING.updateString(userAgentString)
                     }
                     cookieManager.setAcceptThirdPartyCookies(this, true)
