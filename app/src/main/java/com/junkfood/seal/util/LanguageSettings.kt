@@ -55,6 +55,7 @@ private const val KHMER = 44
 private const val KANNADA = 45
 private const val GREEK = 46
 private const val MONGOLIAN = 47
+private const val TRADITIONAL_CHINESE_HK = 48
 
 val LocaleLanguageCodeMap =
     mapOf(
@@ -66,6 +67,7 @@ val LocaleLanguageCodeMap =
         Locale("ca") to CATALAN,
         Locale.forLanguageTag("zh-Hans") to SIMPLIFIED_CHINESE,
         Locale.forLanguageTag("zh-Hant") to TRADITIONAL_CHINESE,
+        Locale.forLanguageTag("zh-HK") to TRADITIONAL_CHINESE_HK,
         Locale("hr") to CROATIAN,
         Locale("cs") to CZECH,
         Locale("da") to DANISH,
@@ -109,7 +111,11 @@ val LocaleLanguageCodeMap =
 
 @Composable
 fun Locale?.toDisplayName(): String =
-    this?.getDisplayName(this) ?: stringResource(id = R.string.follow_system)
+    when {
+        this == null -> stringResource(id = R.string.follow_system)
+        language == "zh" && country == "HK" -> "繁體中文 (香港)"
+        else -> getDisplayName(this)
+    }
 
 fun setLanguage(locale: Locale?) {
     val localeList =
