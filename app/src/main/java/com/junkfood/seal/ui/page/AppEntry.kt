@@ -1,6 +1,7 @@
 package com.junkfood.seal.ui.page
 
 import android.webkit.CookieManager
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -51,7 +52,9 @@ import com.junkfood.seal.ui.common.animatedComposable
 import com.junkfood.seal.ui.common.animatedComposableVariant
 import com.junkfood.seal.ui.common.arg
 import com.junkfood.seal.ui.common.id
+import com.junkfood.seal.ui.common.motion.SealMotion
 import com.junkfood.seal.ui.common.slideInVerticallyComposable
+import com.junkfood.seal.ui.common.topLevelTabComposable
 import com.junkfood.seal.ui.page.command.TaskListPage
 import com.junkfood.seal.ui.page.command.TaskLogPage
 import com.junkfood.seal.ui.page.downloadv2.configure.DownloadDialogViewModel
@@ -159,7 +162,11 @@ fun AppEntry(dialogViewModel: DownloadDialogViewModel) {
             Scaffold(
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 bottomBar = {
-                    if (showBottomBar) {
+                    AnimatedVisibility(
+                        visible = showBottomBar,
+                        enter = SealMotion.expressiveBottomBarEnter(),
+                        exit = SealMotion.expressiveBottomBarExit(),
+                    ) {
                         NavigationBar {
                             NavigationBarItem(
                                 selected = currentRoute == Route.HOME,
@@ -215,7 +222,7 @@ fun AppEntry(dialogViewModel: DownloadDialogViewModel) {
                     navController = navController,
                     startDestination = Route.HOME,
                 ) {
-                    animatedComposable(Route.HOME) {
+                    topLevelTabComposable(Route.HOME) {
                         DownloadPageV2(
                             dialogViewModel = dialogViewModel,
                             onMenuOpen = {
@@ -224,7 +231,7 @@ fun AppEntry(dialogViewModel: DownloadDialogViewModel) {
                             },
                         )
                     }
-                    animatedComposable(Route.DOWNLOADS) {
+                    topLevelTabComposable(Route.DOWNLOADS) {
                         VideoListPage(
                             onNavigateBack = onNavigateBack,
                             onMenuOpen = {

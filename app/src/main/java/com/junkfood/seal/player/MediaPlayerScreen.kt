@@ -10,9 +10,15 @@ import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.OptIn
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -133,6 +139,7 @@ import androidx.media3.ui.PlayerView
 import com.junkfood.seal.R
 import com.junkfood.seal.ui.common.AsyncImageImpl
 import com.junkfood.seal.ui.common.HapticFeedback.slightHapticFeedback
+import com.junkfood.seal.ui.common.motion.SealMotion
 import com.junkfood.seal.util.AUDIO_REGEX
 import com.junkfood.seal.util.FileUtil
 import com.junkfood.seal.util.FileUtil.getFileSize
@@ -229,10 +236,24 @@ fun MediaPlayerScreen(
     // Double-tap seek visual feedback
     var doubleTapSeekDeltaSec by remember { mutableIntStateOf(0) }
     var doubleTapSide by remember { mutableIntStateOf(0) } // -1 left, 1 right
+    var lastDoubleTapDeltaSec by remember { mutableIntStateOf(0) }
+    LaunchedEffect(doubleTapSeekDeltaSec) {
+        if (doubleTapSeekDeltaSec != 0) lastDoubleTapDeltaSec = doubleTapSeekDeltaSec
+    }
 
     // Drag gesture HUD state
     var hudType by remember { mutableStateOf(GestureHudType.NONE) }
+    var lastHudType by remember { mutableStateOf(GestureHudType.BRIGHTNESS) }
+    LaunchedEffect(hudType) {
+        if (hudType != GestureHudType.NONE) lastHudType = hudType
+    }
     var hudFraction by remember { mutableFloatStateOf(0f) }
+    val animatedHudFraction by
+        animateFloatAsState(
+            targetValue = hudFraction,
+            animationSpec = SealMotion.effectsFast(),
+            label = "hudFraction",
+        )
     var scrubTargetMs by remember { mutableLongStateOf(0L) }
     var isScrubbing by remember { mutableStateOf(false) }
     var containerSize by remember { mutableStateOf(IntSize.Zero) }
@@ -750,37 +771,71 @@ fun MediaPlayerScreen(
             )
         }
 
-        // Double-tap visual indicator
-        if (doubleTapSide != 0) {
+        // Double-tap visual indicators (left & right)
+        AnimatedVisibility(
+            visible = doubleTapSide < 0,
+            enter =
+                fadeIn(SealMotion.effectsFast()) +
+                    scaleIn(SealMotion.spatialFast(), initialScale = 0.85f),
+            exit =
+                fadeOut(SealMotion.effectsFast()) +
+                    scaleOut(SealMotion.spatialFast(), targetScale = 0.9f),
+            modifier = Modifier.fillMaxHeight().fillMaxWidth(0.4f).align(Alignment.CenterStart),
+        ) {
             Box(
                 modifier =
-                    Modifier.fillMaxHeight()
-                        .fillMaxWidth(0.4f)
-                        .align(if (doubleTapSide < 0) Alignment.CenterStart else Alignment.CenterEnd)
+                    Modifier.fillMaxSize()
                         .background(
                             Color.White.copy(alpha = 0.14f),
-                            shape =
-                                if (doubleTapSide < 0) {
-                                    RoundedCornerShape(topEnd = 180.dp, bottomEnd = 180.dp)
-                                } else {
-                                    RoundedCornerShape(topStart = 180.dp, bottomStart = 180.dp)
-                                },
+                            shape = RoundedCornerShape(topEnd = 180.dp, bottomEnd = 180.dp),
                         ),
                 contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(
-                        imageVector =
-                            if (doubleTapSide < 0) Icons.Outlined.Replay10
-                            else Icons.Outlined.Forward10,
+                        imageVector = Icons.Outlined.Replay10,
                         contentDescription = null,
                         tint = Color.White,
                         modifier = Modifier.size(36.dp),
                     )
                     Text(
-                        text =
-                            if (doubleTapSeekDeltaSec >= 0) "+${doubleTapSeekDeltaSec}s"
-                            else "${doubleTapSeekDeltaSec}s",
+                        text = "${lastDoubleTapDeltaSec}s",
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = doubleTapSide > 0,
+            enter =
+                fadeIn(SealMotion.effectsFast()) +
+                    scaleIn(SealMotion.spatialFast(), initialScale = 0.85f),
+            exit =
+                fadeOut(SealMotion.effectsFast()) +
+                    scaleOut(SealMotion.spatialFast(), targetScale = 0.9f),
+            modifier = Modifier.fillMaxHeight().fillMaxWidth(0.4f).align(Alignment.CenterEnd),
+        ) {
+            Box(
+                modifier =
+                    Modifier.fillMaxSize()
+                        .background(
+                            Color.White.copy(alpha = 0.14f),
+                            shape = RoundedCornerShape(topStart = 180.dp, bottomStart = 180.dp),
+                        ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(
+                        imageVector = Icons.Outlined.Forward10,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(36.dp),
+                    )
+                    Text(
+                        text = "+${lastDoubleTapDeltaSec}s",
                         color = Color.White,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
@@ -792,8 +847,14 @@ fun MediaPlayerScreen(
         // 2x Hold Pill
         AnimatedVisibility(
             visible = isLongPress2x,
-            enter = fadeIn(),
-            exit = fadeOut(),
+            enter =
+                fadeIn(SealMotion.effectsFast()) +
+                    scaleIn(SealMotion.spatialFast(), initialScale = 0.92f) +
+                    slideInVertically(SealMotion.spatialFast()) { -it / 2 },
+            exit =
+                fadeOut(SealMotion.effectsFast()) +
+                    scaleOut(SealMotion.spatialFast(), targetScale = 0.94f) +
+                    slideOutVertically(SealMotion.spatialFast()) { -it / 2 },
             modifier = Modifier.align(Alignment.TopCenter).systemBarsPadding().padding(top = 16.dp),
         ) {
             Surface(color = Color.Black.copy(alpha = 0.72f), shape = CircleShape) {
@@ -809,8 +870,14 @@ fun MediaPlayerScreen(
         // Resume banner pill
         AnimatedVisibility(
             visible = resumeBannerText != null && !isLongPress2x,
-            enter = fadeIn(),
-            exit = fadeOut(),
+            enter =
+                fadeIn(SealMotion.effectsDefault()) +
+                    scaleIn(SealMotion.spatialFast(), initialScale = 0.92f) +
+                    slideInVertically(SealMotion.spatialFast()) { it / 2 },
+            exit =
+                fadeOut(SealMotion.effectsFast()) +
+                    scaleOut(SealMotion.spatialFast(), targetScale = 0.94f) +
+                    slideOutVertically(SealMotion.spatialFast()) { it / 2 },
             modifier =
                 Modifier.align(Alignment.BottomStart)
                     .systemBarsPadding()
@@ -827,13 +894,17 @@ fun MediaPlayerScreen(
         }
 
         // Gesture HUD (Brightness / Volume / Seek)
-        if (hudType != GestureHudType.NONE) {
+        AnimatedVisibility(
+            visible = hudType != GestureHudType.NONE,
+            enter = SealMotion.expressiveFadeScaleEnter(0.9f),
+            exit = SealMotion.expressiveFadeScaleExit(0.92f),
+            modifier = Modifier.align(Alignment.Center),
+        ) {
             Surface(
-                modifier = Modifier.align(Alignment.Center),
                 color = Color.Black.copy(alpha = 0.76f),
                 shape = RoundedCornerShape(16.dp),
             ) {
-                when (hudType) {
+                when (lastHudType) {
                     GestureHudType.BRIGHTNESS,
                     GestureHudType.VOLUME -> {
                         Row(
@@ -843,14 +914,14 @@ fun MediaPlayerScreen(
                         ) {
                             Icon(
                                 imageVector =
-                                    if (hudType == GestureHudType.BRIGHTNESS)
+                                    if (lastHudType == GestureHudType.BRIGHTNESS)
                                         Icons.Outlined.BrightnessHigh
                                     else Icons.AutoMirrored.Outlined.VolumeUp,
                                 contentDescription = null,
                                 tint = Color.White,
                             )
                             LinearProgressIndicator(
-                                progress = { hudFraction },
+                                progress = { animatedHudFraction },
                                 modifier = Modifier.width(120.dp),
                                 color = MaterialTheme.colorScheme.primary,
                                 trackColor = Color.White.copy(alpha = 0.25f),
@@ -877,7 +948,7 @@ fun MediaPlayerScreen(
                             )
                             Spacer(Modifier.height(6.dp))
                             LinearProgressIndicator(
-                                progress = { hudFraction },
+                                progress = { animatedHudFraction },
                                 modifier = Modifier.width(160.dp),
                                 color = MaterialTheme.colorScheme.primary,
                                 trackColor = Color.White.copy(alpha = 0.25f),
@@ -890,15 +961,20 @@ fun MediaPlayerScreen(
         }
 
         // Buffering indicator
-        if (isBuffering && hudType == GestureHudType.NONE) {
-            ContainedLoadingIndicator(modifier = Modifier.align(Alignment.Center))
+        AnimatedVisibility(
+            visible = isBuffering && hudType == GestureHudType.NONE,
+            enter = SealMotion.expressiveFadeScaleEnter(0.85f),
+            exit = SealMotion.expressiveFadeScaleExit(0.85f),
+            modifier = Modifier.align(Alignment.Center),
+        ) {
+            ContainedLoadingIndicator()
         }
 
         // Controls overlay
         AnimatedVisibility(
             visible = controlsVisible && !isInPipMode,
-            enter = fadeIn(),
-            exit = fadeOut(),
+            enter = fadeIn(SealMotion.effectsDefault()),
+            exit = fadeOut(SealMotion.effectsFast()),
             modifier = Modifier.fillMaxSize(),
         ) {
             if (isLocked) {
@@ -923,6 +999,12 @@ fun MediaPlayerScreen(
                         modifier =
                             Modifier.fillMaxWidth()
                                 .align(Alignment.TopCenter)
+                                .animateEnterExit(
+                                    enter =
+                                        slideInVertically(SealMotion.spatialDefault()) { -it / 3 },
+                                    exit =
+                                        slideOutVertically(SealMotion.spatialFast()) { -it / 3 },
+                                )
                                 .background(
                                     Brush.verticalGradient(
                                         listOf(Color.Black.copy(alpha = 0.78f), Color.Transparent)
@@ -1217,7 +1299,20 @@ fun MediaPlayerScreen(
 
                     // Center transport controls
                     Row(
-                        modifier = Modifier.align(Alignment.Center),
+                        modifier =
+                            Modifier.align(Alignment.Center)
+                                .animateEnterExit(
+                                    enter =
+                                        scaleIn(
+                                            SealMotion.spatialDefault(),
+                                            initialScale = 0.9f,
+                                        ),
+                                    exit =
+                                        scaleOut(
+                                            SealMotion.spatialFast(),
+                                            targetScale = 0.92f,
+                                        ),
+                                ),
                         horizontalArrangement = Arrangement.spacedBy(28.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -1247,14 +1342,20 @@ fun MediaPlayerScreen(
                                 Modifier.size(68.dp)
                                     .background(Color.Black.copy(alpha = 0.55f), CircleShape),
                         ) {
-                            Icon(
-                                imageVector =
-                                    if (isPlaying) Icons.Outlined.Pause
-                                    else Icons.Outlined.PlayArrow,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(40.dp),
-                            )
+                            AnimatedContent(
+                                targetState = isPlaying,
+                                transitionSpec = { SealMotion.expressiveIconTransform() },
+                                label = "playPauseIcon",
+                            ) { playing ->
+                                Icon(
+                                    imageVector =
+                                        if (playing) Icons.Outlined.Pause
+                                        else Icons.Outlined.PlayArrow,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(40.dp),
+                                )
+                            }
                         }
 
                         IconButton(
@@ -1284,6 +1385,12 @@ fun MediaPlayerScreen(
                         modifier =
                             Modifier.fillMaxWidth()
                                 .align(Alignment.BottomCenter)
+                                .animateEnterExit(
+                                    enter =
+                                        slideInVertically(SealMotion.spatialDefault()) { it / 3 },
+                                    exit =
+                                        slideOutVertically(SealMotion.spatialFast()) { it / 3 },
+                                )
                                 .background(
                                     Brush.verticalGradient(
                                         listOf(Color.Transparent, Color.Black.copy(alpha = 0.82f))

@@ -97,6 +97,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.junkfood.seal.App
 import com.junkfood.seal.R
 import com.junkfood.seal.ui.common.HapticFeedback.longPressHapticFeedback
+import com.junkfood.seal.ui.common.motion.SealMotion
 import com.junkfood.seal.ui.common.motion.materialSharedAxisX
 import com.junkfood.seal.ui.component.ButtonChip
 import com.junkfood.seal.ui.component.DrawerSheetSubtitle
@@ -868,6 +869,7 @@ fun ExpandableTitle(
                 val rotation by
                     animateFloatAsState(
                         targetValue = if (expanded) 180f else 0f,
+                        animationSpec = SealMotion.spatialFast(),
                         label = "expand_chevron",
                     )
                 Icon(
@@ -877,7 +879,11 @@ fun ExpandableTitle(
                 )
                 Spacer(modifier = Modifier.width(32.dp))
             }
-            AnimatedVisibility(expanded) {
+            AnimatedVisibility(
+                visible = expanded,
+                enter = SealMotion.expressiveExpandEnter(),
+                exit = SealMotion.expressiveShrinkExit(),
+            ) {
                 Column(modifier = Modifier.padding(bottom = 8.dp)) {
                     Spacer(Modifier.height(8.dp))
                     content()
@@ -901,18 +907,15 @@ private fun SingleChoiceItem(
     val corner by
         animateDpAsState(
             if (selected) 28.dp else 16.dp,
-            animationSpec =
-                spring(
-                    stiffness = Spring.StiffnessMedium,
-                    visibilityThreshold = Dp.VisibilityThreshold,
-                ),
-            label = "",
+            animationSpec = SealMotion.spatialFast(),
+            label = "singleChoiceCorner",
         )
     val color by
         animateColorAsState(
             if (selected) MaterialTheme.colorScheme.secondaryContainer
             else MaterialTheme.colorScheme.surfaceContainerLow,
-            label = "",
+            animationSpec = SealMotion.effectsFast(),
+            label = "singleChoiceColor",
         )
 
     Surface(
@@ -1185,12 +1188,8 @@ private fun ActionButtons(
             ) {
                 AnimatedContent(
                     targetState = action,
-                    label = "",
-                    transitionSpec = {
-                        (fadeIn(animationSpec = tween(220, delayMillis = 90))).togetherWith(
-                            fadeOut(animationSpec = tween(90))
-                        )
-                    },
+                    label = "actionButtonLabel",
+                    transitionSpec = { SealMotion.expressiveIconTransform() },
                 ) { action ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         action.Icon()

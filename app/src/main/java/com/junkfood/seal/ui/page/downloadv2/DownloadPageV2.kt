@@ -2,8 +2,12 @@ package com.junkfood.seal.ui.page.downloadv2
 
 import android.content.Intent
 import android.content.res.Configuration
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.animateTo
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalOverscrollFactory
@@ -112,6 +116,7 @@ import com.junkfood.seal.ui.common.HapticFeedback.slightHapticFeedback
 import com.junkfood.seal.ui.common.LocalDarkTheme
 import com.junkfood.seal.ui.common.LocalFixedColorRoles
 import com.junkfood.seal.ui.common.LocalWindowWidthState
+import com.junkfood.seal.ui.common.motion.SealMotion
 import com.junkfood.seal.ui.component.CheckBoxItem
 import com.junkfood.seal.ui.component.ConfirmButton
 import com.junkfood.seal.ui.component.DismissButton
@@ -455,7 +460,11 @@ fun DownloadPageImplV2(
                         }
                     }
                     Spacer(Modifier.height(8.dp))
-                    if (headerOffset <= 0.1f && spacerHeight > 0f) {
+                    AnimatedVisibility(
+                        visible = headerOffset <= 0.1f && spacerHeight > 0f,
+                        enter = fadeIn(SealMotion.effectsFast()),
+                        exit = fadeOut(SealMotion.effectsFast()),
+                    ) {
                         HorizontalDivider(thickness = Dp.Hairline)
                     }
                 }
@@ -543,7 +552,13 @@ fun DownloadPageImplV2(
                         ) { (task, state) ->
                             with(state.viewState) {
                                 VideoCardV2(
-                                    modifier = Modifier.padding(bottom = 20.dp).padding(),
+                                    modifier =
+                                        Modifier.animateItem(
+                                                fadeInSpec = SealMotion.effectsDefault(),
+                                                placementSpec = SealMotion.spatialDefault(),
+                                                fadeOutSpec = SealMotion.effectsFast(),
+                                            )
+                                            .padding(bottom = 20.dp),
                                     viewState = this,
                                     actionButton = {
                                         ActionButton(
@@ -572,9 +587,13 @@ fun DownloadPageImplV2(
                         ) { (task, state) ->
                             VideoListItem(
                                 modifier =
-                                    Modifier.padding(bottom = 16.dp).clickable {
-                                        showActionSheet(task)
-                                    },
+                                    Modifier.animateItem(
+                                            fadeInSpec = SealMotion.effectsDefault(),
+                                            placementSpec = SealMotion.spatialDefault(),
+                                            fadeOutSpec = SealMotion.effectsFast(),
+                                        )
+                                        .padding(bottom = 16.dp)
+                                        .clickable { showActionSheet(task) },
                                 viewState = state.viewState,
                                 stateIndicator = {
                                     ListItemStateText(
@@ -589,7 +608,11 @@ fun DownloadPageImplV2(
                 }
             }
         }
-        if (filteredMap.isEmpty()) {
+        AnimatedVisibility(
+            visible = filteredMap.isEmpty(),
+            enter = SealMotion.expressiveFadeScaleEnter(),
+            exit = SealMotion.expressiveFadeScaleExit(),
+        ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 DownloadQueuePlaceholder(
                     modifier =
@@ -859,19 +882,26 @@ fun SubHeader(
 
         Spacer(modifier = Modifier.weight(1f))
 
-        FilledIconButton(
-            onClick = onToggleView,
-            modifier = Modifier.size(40.dp),
-            shapes = IconButtonDefaults.shapes(),
-            colors = IconButtonDefaults.filledIconButtonColors(containerColor = containerColor),
-        ) {
-            Icon(
-                imageVector =
-                    if (isGridView) Icons.AutoMirrored.Outlined.List else Icons.Outlined.GridView,
-                contentDescription = stringResource(R.string.download_queue),
-                modifier = Modifier.size(18.dp),
-            )
-        }
+            FilledIconButton(
+                onClick = onToggleView,
+                modifier = Modifier.size(40.dp),
+                shapes = IconButtonDefaults.shapes(),
+                colors = IconButtonDefaults.filledIconButtonColors(containerColor = containerColor),
+            ) {
+                AnimatedContent(
+                    targetState = isGridView,
+                    transitionSpec = { SealMotion.expressiveIconTransform() },
+                    label = "toggleView",
+                ) { grid ->
+                    Icon(
+                        imageVector =
+                            if (grid) Icons.AutoMirrored.Outlined.List
+                            else Icons.Outlined.GridView,
+                        contentDescription = stringResource(R.string.download_queue),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
 
         Spacer(Modifier.width(4.dp))
 

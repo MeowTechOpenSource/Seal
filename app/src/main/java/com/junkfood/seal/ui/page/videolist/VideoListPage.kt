@@ -4,11 +4,12 @@ import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -128,6 +129,7 @@ import com.junkfood.seal.ui.common.HapticFeedback.slightHapticFeedback
 import com.junkfood.seal.ui.common.LocalDarkTheme
 import com.junkfood.seal.ui.common.LocalFixedColorRoles
 import com.junkfood.seal.ui.common.LocalWindowWidthState
+import com.junkfood.seal.ui.common.motion.SealMotion
 import com.junkfood.seal.ui.component.CheckBoxItem
 import com.junkfood.seal.ui.component.ConfirmButton
 import com.junkfood.seal.ui.component.DismissButton
@@ -306,8 +308,8 @@ fun VideoListPage(
         bottomBar = {
             AnimatedVisibility(
                 isSelectEnabled,
-                enter = expandVertically(),
-                exit = shrinkVertically(),
+                enter = SealMotion.expressiveBottomBarEnter(),
+                exit = SealMotion.expressiveBottomBarExit(),
             ) {
                 Box(
                     modifier =
@@ -516,7 +518,11 @@ fun VideoListPage(
                     }
                 }
 
-                AnimatedVisibility(visible = viewState.isSearching) {
+                AnimatedVisibility(
+                    visible = viewState.isSearching,
+                    enter = SealMotion.expressiveExpandEnter(),
+                    exit = SealMotion.expressiveShrinkExit(),
+                ) {
                     SealSearchBar(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                         text = viewState.searchText,
@@ -528,7 +534,11 @@ fun VideoListPage(
                 Spacer(Modifier.height(4.dp))
             }
 
-            if (fullVideoList.isEmpty()) {
+            AnimatedVisibility(
+                visible = fullVideoList.isEmpty(),
+                enter = SealMotion.expressiveFadeScaleEnter(),
+                exit = SealMotion.expressiveFadeScaleExit(),
+            ) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     val painter =
                         rememberVectorPainter(image = DynamicColorImageVectors.videoSteaming())
@@ -551,7 +561,8 @@ fun VideoListPage(
                         )
                     }
                 }
-            } else {
+            }
+            if (fullVideoList.isNotEmpty()) {
                 LazyVerticalGrid(
                     modifier = Modifier.fillMaxSize(),
                     state = lazyGridState,
@@ -581,7 +592,13 @@ fun VideoListPage(
                             val progress = progressMap[info.videoPath]
                             val sidecar = sidecarInfoMap[info.id]
                             MediaLibraryCard(
-                                modifier = Modifier.padding(bottom = 20.dp),
+                                modifier =
+                                    Modifier.animateItem(
+                                            fadeInSpec = SealMotion.effectsDefault(),
+                                            placementSpec = SealMotion.spatialDefault(),
+                                            fadeOutSpec = SealMotion.effectsFast(),
+                                        )
+                                        .padding(bottom = 20.dp),
                                 info = info,
                                 fileSize = fileSize,
                                 progress = progress,
@@ -655,7 +672,13 @@ fun VideoListPage(
                             val progress = progressMap[info.videoPath]
                             val sidecar = sidecarInfoMap[info.id]
                             MediaLibraryListItem(
-                                modifier = Modifier.padding(bottom = 14.dp),
+                                modifier =
+                                    Modifier.animateItem(
+                                            fadeInSpec = SealMotion.effectsDefault(),
+                                            placementSpec = SealMotion.spatialDefault(),
+                                            fadeOutSpec = SealMotion.effectsFast(),
+                                        )
+                                        .padding(bottom = 14.dp),
                                 info = info,
                                 fileSize = fileSize,
                                 progress = progress,
@@ -899,12 +922,18 @@ private fun MediaLibrarySubHeader(
             shapes = IconButtonDefaults.shapes(),
             colors = IconButtonDefaults.filledIconButtonColors(containerColor = containerColor),
         ) {
-            Icon(
-                imageVector =
-                    if (isGridView) Icons.AutoMirrored.Outlined.List else Icons.Outlined.GridView,
-                contentDescription = stringResource(R.string.media_library),
-                modifier = Modifier.size(18.dp),
-            )
+            AnimatedContent(
+                targetState = isGridView,
+                transitionSpec = { SealMotion.expressiveIconTransform() },
+                label = "libraryToggleView",
+            ) { grid ->
+                Icon(
+                    imageVector =
+                        if (grid) Icons.AutoMirrored.Outlined.List else Icons.Outlined.GridView,
+                    contentDescription = stringResource(R.string.media_library),
+                    modifier = Modifier.size(18.dp),
+                )
+            }
         }
     }
 }
@@ -930,10 +959,24 @@ private fun MediaLibraryCard(
     onRedownload: () -> Unit,
     onRemove: () -> Unit,
 ) {
-    val containerColor =
+    val baseContainerColor =
         MaterialTheme.colorScheme.run {
             if (LocalDarkTheme.current.isDarkTheme()) surfaceContainer else surfaceContainerLowest
         }
+    val containerColor by
+        animateColorAsState(
+            targetValue =
+                if (isSelectEnabled && isSelected) MaterialTheme.colorScheme.secondaryContainer
+                else baseContainerColor,
+            animationSpec = SealMotion.effectsFast(),
+            label = "cardColor",
+        )
+    val borderWidth by
+        animateDpAsState(
+            targetValue = if (isSelectEnabled && isSelected) 2.dp else 0.dp,
+            animationSpec = SealMotion.spatialFast(),
+            label = "cardBorder",
+        )
     val isFileAvailable = fileSize > 0L
     val isAudio = info.videoPath.contains(Regex(AUDIO_REGEX, RegexOption.IGNORE_CASE))
     var menuExpanded by remember { mutableStateOf(false) }
@@ -943,6 +986,9 @@ private fun MediaLibraryCard(
             modifier
                 .fillMaxWidth()
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+        border =
+            if (borderWidth > 0.dp) BorderStroke(borderWidth, MaterialTheme.colorScheme.primary)
+            else null,
         colors = CardDefaults.cardColors(containerColor = containerColor),
     ) {
         Column {
@@ -992,16 +1038,26 @@ private fun MediaLibraryCard(
                     }
                 }
 
-                if (isSelectEnabled) {
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = isSelectEnabled,
+                    enter = SealMotion.expressiveFadeScaleEnter(0.8f),
+                    exit = SealMotion.expressiveFadeScaleExit(0.8f),
+                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+                ) {
                     Checkbox(
                         checked = isSelected,
                         onCheckedChange = null,
-                        modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
                     )
-                } else if (isFileAvailable) {
+                }
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = !isSelectEnabled && isFileAvailable,
+                    enter = SealMotion.expressiveFadeScaleEnter(0.8f),
+                    exit = SealMotion.expressiveFadeScaleExit(0.8f),
+                    modifier = Modifier.align(Alignment.Center),
+                ) {
                     FilledIconButton(
                         onClick = onPlayBuiltin,
-                        modifier = Modifier.size(56.dp).align(Alignment.Center),
+                        modifier = Modifier.size(56.dp),
                         colors =
                             IconButtonDefaults.filledIconButtonColors(
                                 containerColor =
@@ -1038,8 +1094,13 @@ private fun MediaLibraryCard(
                 }
 
                 // Watched progress bar overlay
-                val fraction = progress?.progressFraction ?: 0f
-                if (fraction > 0.01f) {
+                val animatedFraction by
+                    animateFloatAsState(
+                        targetValue = progress?.progressFraction ?: 0f,
+                        animationSpec = SealMotion.spatialDefault(),
+                        label = "cardWatchedProgress",
+                    )
+                if (animatedFraction > 0.01f) {
                     Box(
                         modifier =
                             Modifier.align(Alignment.BottomStart)
@@ -1050,7 +1111,7 @@ private fun MediaLibraryCard(
                         Box(
                             modifier =
                                 Modifier.fillMaxHeight()
-                                    .fillMaxWidth(fraction)
+                                    .fillMaxWidth(animatedFraction)
                                     .background(MaterialTheme.colorScheme.primary)
                         )
                     }

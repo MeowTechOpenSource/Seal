@@ -25,6 +25,7 @@ import androidx.navigation.compose.composable
 import com.junkfood.seal.ui.common.motion.EmphasizeEasing
 import com.junkfood.seal.ui.common.motion.EmphasizedAccelerate
 import com.junkfood.seal.ui.common.motion.EmphasizedDecelerate
+import com.junkfood.seal.ui.common.motion.SealMotion
 import com.junkfood.seal.ui.common.motion.materialSharedAxisXIn
 import com.junkfood.seal.ui.common.motion.materialSharedAxisXOut
 
@@ -41,6 +42,39 @@ private val fadeSpring =
 private val fadeTween = tween<Float>(durationMillis = DURATION_EXIT)
 
 private val fadeSpec = fadeTween
+
+fun NavGraphBuilder.topLevelTabComposable(
+    route: String,
+    arguments: List<NamedNavArgument> = emptyList(),
+    deepLinks: List<NavDeepLink> = emptyList(),
+    content: @Composable AnimatedVisibilityScope.(NavBackStackEntry) -> Unit,
+) =
+    composable(
+        route = route,
+        arguments = arguments,
+        deepLinks = deepLinks,
+        enterTransition = {
+            fadeIn(tween(durationMillis = 220, easing = EmphasizedDecelerate)) +
+                scaleIn(
+                    animationSpec = tween(durationMillis = 260, easing = EmphasizedDecelerate),
+                    initialScale = 0.97f,
+                )
+        },
+        exitTransition = {
+            fadeOut(tween(durationMillis = 140, easing = EmphasizedAccelerate))
+        },
+        popEnterTransition = {
+            fadeIn(tween(durationMillis = 220, easing = EmphasizedDecelerate)) +
+                scaleIn(
+                    animationSpec = tween(durationMillis = 260, easing = EmphasizedDecelerate),
+                    initialScale = 0.97f,
+                )
+        },
+        popExitTransition = {
+            fadeOut(tween(durationMillis = 140, easing = EmphasizedAccelerate))
+        },
+        content = content,
+    )
 
 fun NavGraphBuilder.animatedComposable(
     route: String,
@@ -149,12 +183,18 @@ fun NavGraphBuilder.slideInVerticallyComposable(
         arguments = arguments,
         deepLinks = deepLinks,
         enterTransition = {
-            slideInVertically(initialOffsetY = { it }, animationSpec = enterTween()) + fadeIn()
+            slideInVertically(
+                initialOffsetY = { it / 2 },
+                animationSpec = tween(durationMillis = 320, easing = EmphasizedDecelerate),
+            ) + fadeIn(SealMotion.effectsDefault())
         },
-        exitTransition = { slideOutVertically() },
-        popEnterTransition = { slideInVertically() },
+        exitTransition = { fadeOut(SealMotion.effectsFast()) },
+        popEnterTransition = { fadeIn(SealMotion.effectsDefault()) },
         popExitTransition = {
-            slideOutVertically(targetOffsetY = { it }, animationSpec = enterTween()) + fadeOut()
+            slideOutVertically(
+                targetOffsetY = { it / 2 },
+                animationSpec = tween(durationMillis = 220, easing = EmphasizedAccelerate),
+            ) + fadeOut(SealMotion.effectsFast())
         },
         content = content,
     )

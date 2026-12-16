@@ -2,6 +2,7 @@ package com.junkfood.seal.ui.page.downloadv2
 
 import android.content.res.Configuration
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -75,6 +76,7 @@ import com.junkfood.seal.download.Task.RestartableAction
 import com.junkfood.seal.ui.common.AsyncImageImpl
 import com.junkfood.seal.ui.common.LocalDarkTheme
 import com.junkfood.seal.ui.common.LocalFixedColorRoles
+import com.junkfood.seal.ui.common.motion.SealMotion
 import com.junkfood.seal.ui.common.motion.materialSharedAxisY
 import com.junkfood.seal.ui.component.GreenTonalPalettes
 import com.junkfood.seal.ui.theme.SealTheme
@@ -386,14 +388,24 @@ private fun VideoInfoLabel(modifier: Modifier = Modifier, duration: Int, fileSiz
 @Composable
 fun CardStateIndicator(modifier: Modifier = Modifier, downloadState: Task.DownloadState) {
     Surface(
-        modifier = modifier.padding(vertical = 12.dp, horizontal = 8.dp),
+        modifier =
+            modifier
+                .padding(vertical = 12.dp, horizontal = 8.dp)
+                .animateContentSize(SealMotion.spatialFast()),
         color = LabelContainerColor,
         shape = MaterialTheme.shapes.extraSmall,
     ) {
-        CardItemStateText(
-            modifier = Modifier.padding(horizontal = 4.dp),
-            downloadState = downloadState,
-        )
+        AnimatedContent(
+            targetState = downloadState,
+            contentKey = { it::class.simpleName },
+            transitionSpec = { SealMotion.expressiveIconTransform() },
+            label = "cardStateIndicator",
+        ) { state ->
+            CardItemStateText(
+                modifier = Modifier.padding(horizontal = 4.dp),
+                downloadState = state,
+            )
+        }
     }
 }
 
@@ -530,32 +542,42 @@ fun ActionButton(
     modifier: Modifier = Modifier,
     downloadState: Task.DownloadState,
     onActionPost: (UiAction) -> Unit,
-) =
-    when (downloadState) {
-        is Error -> {
-            RestartButton(modifier = modifier) { onActionPost(UiAction.Resume) }
-        }
-        is Canceled -> {
-            ResumeButton(modifier = modifier, downloadState.progress) {
-                onActionPost(UiAction.Resume)
+) {
+    AnimatedContent(
+        targetState = downloadState,
+        contentKey = { it::class.simpleName },
+        transitionSpec = { SealMotion.expressiveIconTransform() },
+        label = "actionButton",
+    ) { state ->
+        when (state) {
+            is Error -> {
+                RestartButton(modifier = modifier) { onActionPost(UiAction.Resume) }
             }
-        }
-        is Completed -> {
-            PlayVideoButton(modifier = modifier) {
-                onActionPost(UiAction.OpenFile(downloadState.filePath))
+            is Canceled -> {
+                ResumeButton(modifier = modifier, state.progress) {
+                    onActionPost(UiAction.Resume)
+                }
             }
-        }
-        is FetchingInfo,
-        ReadyWithInfo,
-        Idle -> {
-            ProgressButton(modifier = modifier, progress = -1f) { onActionPost(UiAction.Cancel) }
-        }
-        is Running -> {
-            ProgressButton(modifier = modifier, progress = downloadState.progress) {
-                onActionPost(UiAction.Cancel)
+            is Completed -> {
+                PlayVideoButton(modifier = modifier) {
+                    onActionPost(UiAction.OpenFile(state.filePath))
+                }
+            }
+            is FetchingInfo,
+            ReadyWithInfo,
+            Idle -> {
+                ProgressButton(modifier = modifier, progress = -1f) {
+                    onActionPost(UiAction.Cancel)
+                }
+            }
+            is Running -> {
+                ProgressButton(modifier = modifier, progress = state.progress) {
+                    onActionPost(UiAction.Cancel)
+                }
             }
         }
     }
+}
 
 @Composable
 private fun ResumeButton(

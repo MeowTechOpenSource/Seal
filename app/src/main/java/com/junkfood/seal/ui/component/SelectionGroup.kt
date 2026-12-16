@@ -1,9 +1,7 @@
 package com.junkfood.seal.ui.component
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +34,8 @@ import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.junkfood.seal.ui.common.LocalFixedColorRoles
+import com.junkfood.seal.ui.common.motion.SealMotion
+import com.junkfood.seal.ui.common.motion.expressivePressScale
 import com.junkfood.seal.ui.theme.SealTheme
 
 @Composable
@@ -63,13 +63,23 @@ fun SelectionGroupScope.SelectionGroupItem(
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
     content: @Composable RowScope.() -> Unit,
 ) {
-    val containerColor by animateColorAsState(colors.containerColor(enabled, selected))
-    val contentColor by animateColorAsState(colors.contentColor(enabled, selected))
+    val containerColor by
+        animateColorAsState(
+            targetValue = colors.containerColor(enabled, selected),
+            animationSpec = SealMotion.effectsFast(),
+            label = "selectionGroupContainer",
+        )
+    val contentColor by
+        animateColorAsState(
+            targetValue = colors.contentColor(enabled, selected),
+            animationSpec = SealMotion.effectsFast(),
+            label = "selectionGroupContent",
+        )
 
     Surface(
         selected = selected,
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.expressivePressScale(interactionSource, pressedScale = 0.95f),
         enabled = enabled,
         shape = shape,
         color = containerColor,
@@ -94,7 +104,7 @@ object SelectionGroupDefaults {
             animateDpAsState(
                 if (selected) 28.dp else 12.dp,
                 label = "itemShape",
-                animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                animationSpec = SealMotion.spatialFast(),
             )
         return RoundedCornerShape(animatedRoundedCorner)
     }

@@ -3,6 +3,7 @@ package com.junkfood.seal.ui.component
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -22,6 +23,7 @@ import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -29,6 +31,7 @@ import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.junkfood.seal.ui.common.motion.expressivePressScale
 
 @Composable
 fun ActionSheetPrimaryButton(
@@ -40,19 +43,24 @@ fun ActionSheetPrimaryButton(
     text: String,
     onClick: () -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier.widthIn(min = 84.dp).padding(horizontal = 4.dp, vertical = 6.dp),
     ) {
         Surface(
             onClick = onClick,
+            interactionSource = interactionSource,
             shape = CircleShape,
             color = containerColor,
             contentColor = contentColor,
             border =
                 if (outlineColor.isSpecified) BorderStroke(1.dp, outlineColor)
                 else null,
-            modifier = Modifier.width(80.dp).height(64.dp),
+            modifier =
+                Modifier.width(80.dp)
+                    .height(64.dp)
+                    .expressivePressScale(interactionSource, pressedScale = 0.93f),
         ) {
             androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
                 Icon(
