@@ -96,6 +96,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.junkfood.seal.R
 import com.junkfood.seal.download.DownloaderV2
 import com.junkfood.seal.download.Task
+import com.junkfood.seal.player.PlayerActivity
 import com.junkfood.seal.download.Task.DownloadState
 import com.junkfood.seal.download.Task.DownloadState.Canceled
 import com.junkfood.seal.download.Task.DownloadState.Completed
@@ -181,6 +182,8 @@ enum class Filter {
 sealed interface UiAction {
     data class OpenFile(val filePath: String?) : UiAction
 
+    data class OpenInExternalPlayer(val filePath: String?) : UiAction
+
     data class ShareFile(val filePath: String?) : UiAction
 
     data class OpenThumbnailURL(val url: String) : UiAction
@@ -237,6 +240,21 @@ fun DownloadPageV2(
                 context.makeToast(R.string.link_copied)
             }
             is UiAction.OpenFile -> {
+                val filePath = action.filePath
+                if (filePath.isNullOrBlank()) {
+                    context.makeToast(R.string.file_unavailable)
+                } else {
+                    val viewState = downloader.getTaskStateMap()[task]?.viewState
+                    PlayerActivity.launch(
+                        context = context,
+                        mediaPath = filePath,
+                        title = viewState?.title ?: task.url,
+                        author = viewState?.uploader.orEmpty(),
+                        thumbnailUrl = viewState?.thumbnailUrl.orEmpty(),
+                    )
+                }
+            }
+            is UiAction.OpenInExternalPlayer -> {
                 action.filePath?.let {
                     FileUtil.openFile(path = it) { context.makeToast(R.string.file_unavailable) }
                 }

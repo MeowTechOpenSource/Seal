@@ -95,7 +95,20 @@ private fun PlayButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
         containerColor = LocalFixedColorRoles.current.primaryFixed,
         contentColor = LocalFixedColorRoles.current.onPrimaryFixedVariant,
         imageVector = Icons.Rounded.PlayArrow,
-        text = stringResource(R.string.open_file),
+        text = stringResource(R.string.play_in_builtin_player),
+        onClick = onClick,
+    )
+}
+
+@Composable
+private fun OpenExternalButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
+    ActionSheetPrimaryButton(
+        modifier = modifier,
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        outlineColor = MaterialTheme.colorScheme.outlineVariant,
+        imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+        text = stringResource(R.string.open_in_external_player),
         onClick = onClick,
     )
 }
@@ -292,6 +305,12 @@ fun LazyListScope.ActionButtons(
             item(key = "PlayButton") {
                 PlayButton(modifier = Modifier.animateItem()) {
                     onActionPost(task, UiAction.OpenFile(downloadState.filePath))
+                    onDismissRequest()
+                }
+            }
+            item(key = "OpenExternalButton") {
+                OpenExternalButton(modifier = Modifier.animateItem()) {
+                    onActionPost(task, UiAction.OpenInExternalPlayer(downloadState.filePath))
                     onDismissRequest()
                 }
             }

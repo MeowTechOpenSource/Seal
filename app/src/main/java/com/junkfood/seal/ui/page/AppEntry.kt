@@ -3,12 +3,23 @@ package com.junkfood.seal.ui.page
 import android.webkit.CookieManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
+import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -143,21 +154,84 @@ fun AppEntry(dialogViewModel: DownloadDialogViewModel) {
                 )
             },
         ) {
-            NavHost(
-                modifier = Modifier.align(Alignment.Center),
-                navController = navController,
-                startDestination = Route.HOME,
-            ) {
-                animatedComposable(Route.HOME) {
-                    DownloadPageV2(
-                        dialogViewModel = dialogViewModel,
-                        onMenuOpen = {
-                            view.slightHapticFeedback()
-                            scope.launch { drawerState.open() }
-                        },
-                    )
-                }
-                animatedComposable(Route.DOWNLOADS) { VideoListPage { onNavigateBack() } }
+            val showBottomBar =
+                windowWidth != WindowWidthSizeClass.Expanded &&
+                    (currentRoute == Route.HOME || currentRoute == Route.DOWNLOADS)
+            Scaffold(
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                bottomBar = {
+                    if (showBottomBar) {
+                        NavigationBar {
+                            NavigationBarItem(
+                                selected = currentRoute == Route.HOME,
+                                onClick = {
+                                    if (currentRoute != Route.HOME) {
+                                        view.slightHapticFeedback()
+                                        navController.navigate(Route.HOME) {
+                                            launchSingleTop = true
+                                            popUpTo(route = Route.HOME)
+                                        }
+                                    }
+                                },
+                                icon = {
+                                    Icon(
+                                        imageVector =
+                                            if (currentRoute == Route.HOME) Icons.Filled.Download
+                                            else Icons.Outlined.Download,
+                                        contentDescription = stringResource(R.string.download_queue),
+                                    )
+                                },
+                                label = { Text(stringResource(R.string.download_queue)) },
+                            )
+                            NavigationBarItem(
+                                selected = currentRoute == Route.DOWNLOADS,
+                                onClick = {
+                                    if (currentRoute != Route.DOWNLOADS) {
+                                        view.slightHapticFeedback()
+                                        navController.navigate(Route.DOWNLOADS) {
+                                            launchSingleTop = true
+                                            popUpTo(route = Route.HOME)
+                                        }
+                                    }
+                                },
+                                icon = {
+                                    Icon(
+                                        imageVector =
+                                            if (currentRoute == Route.DOWNLOADS)
+                                                Icons.Filled.VideoLibrary
+                                            else Icons.Outlined.VideoLibrary,
+                                        contentDescription = stringResource(R.string.media_library),
+                                    )
+                                },
+                                label = { Text(stringResource(R.string.media_library)) },
+                            )
+                        }
+                    }
+                },
+            ) { innerPadding ->
+                NavHost(
+                    modifier = Modifier.fillMaxSize().padding(innerPadding),
+                    navController = navController,
+                    startDestination = Route.HOME,
+                ) {
+                    animatedComposable(Route.HOME) {
+                        DownloadPageV2(
+                            dialogViewModel = dialogViewModel,
+                            onMenuOpen = {
+                                view.slightHapticFeedback()
+                                scope.launch { drawerState.open() }
+                            },
+                        )
+                    }
+                    animatedComposable(Route.DOWNLOADS) {
+                        VideoListPage(
+                            onNavigateBack = onNavigateBack,
+                            onMenuOpen = {
+                                view.slightHapticFeedback()
+                                scope.launch { drawerState.open() }
+                            },
+                        )
+                    }
                 animatedComposableVariant(Route.TASK_LIST) {
                     TaskListPage(
                         onNavigateBack = onNavigateBack,
@@ -181,6 +255,7 @@ fun AppEntry(dialogViewModel: DownloadDialogViewModel) {
                     },
                     cookiesViewModel = cookiesViewModel,
                 )
+                }
             }
 
             AppUpdater()

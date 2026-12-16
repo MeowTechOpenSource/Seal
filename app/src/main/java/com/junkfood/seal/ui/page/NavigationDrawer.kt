@@ -19,13 +19,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Subscriptions
 import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Subscriptions
 import androidx.compose.material.icons.outlined.Terminal
+import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material.icons.outlined.VolunteerActivism
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Cookie
@@ -186,8 +186,8 @@ fun NavigationDrawerSheetContent(
                 selected = currentRoute == Route.HOME,
             )
             NavigationDrawerItem(
-                label = { Text(stringResource(R.string.downloads_history)) },
-                icon = { Icon(Icons.Outlined.Subscriptions, null) },
+                label = { Text(stringResource(R.string.media_library)) },
+                icon = { Icon(Icons.Outlined.VideoLibrary, null) },
                 onClick = {
                     scope
                         .launch { onDismissRequest() }
@@ -362,9 +362,9 @@ fun NavigationRailContent(
         NavigationRailItemVariant(
             icon = {
                 Icon(
-                    if (currentTopDestination == Route.DOWNLOADS) Icons.Filled.Subscriptions
-                    else Icons.Outlined.Subscriptions,
-                    stringResource(R.string.downloads_history),
+                    if (currentTopDestination == Route.DOWNLOADS) Icons.Filled.VideoLibrary
+                    else Icons.Outlined.VideoLibrary,
+                    stringResource(R.string.media_library),
                 )
             },
             modifier = Modifier,

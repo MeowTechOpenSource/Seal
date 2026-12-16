@@ -9,7 +9,9 @@ import com.junkfood.seal.R
 import com.junkfood.seal.database.backup.BackupUtil
 import com.junkfood.seal.database.backup.BackupUtil.decodeToBackup
 import com.junkfood.seal.database.objects.DownloadedVideoInfo
+import com.junkfood.seal.player.PlaybackProgressStore
 import com.junkfood.seal.util.DatabaseUtil
+import com.junkfood.seal.util.FileUtil
 import com.junkfood.seal.util.FileUtil.getFileSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -60,6 +62,21 @@ class VideoListViewModel : ViewModel() {
     val fileSizeMapFlow =
         videoListFlow
             .map { list -> list.associate { it.id to it.videoPath.getFileSize() } }
+            .flowOn(Dispatchers.IO)
+
+    val progressMapFlow = PlaybackProgressStore.progressMapFlow
+
+    val sidecarInfoMapFlow =
+        videoListFlow
+            .map { list ->
+                list.associate { info ->
+                    info.id to
+                        MediaSidecarInfo(
+                            hasDanmaku = FileUtil.findSidecarDanmakuPath(info.videoPath) != null,
+                            hasSubtitles = FileUtil.findSidecarSubtitlePaths(info.videoPath).isNotEmpty(),
+                        )
+                }
+            }
             .flowOn(Dispatchers.IO)
 
     fun clickVideoFilter() {
@@ -144,5 +161,10 @@ class VideoListViewModel : ViewModel() {
         val audioFilter: Boolean = false,
         val isSearching: Boolean = false,
         val searchText: String = "",
+    )
+
+    data class MediaSidecarInfo(
+        val hasDanmaku: Boolean = false,
+        val hasSubtitles: Boolean = false,
     )
 }

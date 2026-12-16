@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Link
@@ -103,6 +104,13 @@ fun VideoDetailDrawer(
                     context.startActivity(Intent.createChooser(this, shareTitle))
                 }
             },
+            onOpenExternal = {
+                view.slightHapticFeedback()
+                onDismissRequest()
+                FileUtil.openFile(videoPath) {
+                    ToastUtil.makeToast(R.string.file_unavailable)
+                }
+            },
         )
     }
 }
@@ -132,6 +140,7 @@ fun VideoDetailDrawerImpl(
     onDelete: () -> Unit = {},
     onOpenLink: () -> Unit = {},
     onShareFile: () -> Unit = {},
+    onOpenExternal: () -> Unit = {},
 ) {
     val clipboardManager = LocalClipboardManager.current
     val context = LocalContext.current
@@ -193,6 +202,12 @@ fun VideoDetailDrawerImpl(
                     text = stringResource(R.string.remove),
                 )
                 if (isFileAvailable) {
+                    FilledTonalButtonWithIcon(
+                        modifier = Modifier.padding(end = 12.dp),
+                        onClick = onOpenExternal,
+                        icon = Icons.AutoMirrored.Outlined.OpenInNew,
+                        text = stringResource(R.string.open_in_external_player),
+                    )
                     FilledTonalButtonWithIcon(
                         onClick = onShareFile,
                         icon = Icons.Outlined.Share,
