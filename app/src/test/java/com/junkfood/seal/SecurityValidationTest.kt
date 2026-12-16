@@ -15,6 +15,7 @@ class SecurityValidationTest {
     @Test
     fun isValidHttpUrl_acceptsValidHttpAndHttpsUrls() {
         assertTrue(isValidHttpUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ"))
+        assertTrue(isValidHttpUrl("https://youtu.be/ZdpLn8xLr_o"))
         assertTrue(isValidHttpUrl("http://example.com/video_(1).mp4"))
         assertTrue(isValidHttpUrl("  https://youtu.be/abc123?t=10  "))
     }

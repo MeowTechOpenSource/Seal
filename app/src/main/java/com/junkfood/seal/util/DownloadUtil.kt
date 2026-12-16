@@ -44,6 +44,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.net.URI
 import java.util.Locale
 
 object DownloadUtil {
@@ -122,7 +123,9 @@ object DownloadUtil {
                         addOption("--restrict-filenames")
                     }
                 }
-                addOption("--")
+                // URLs are pre-validated with isValidHttpUrl(); do not append "--" because
+                // youtubedl-android appends --no-cache-dir, --js-runtimes, and --ffmpeg-location
+                // after request options inside YoutubeDL.execute().
             }
             execute(request, taskKey).out.run {
                 val playlistInfo = jsonFormat.decodeFromString<PlaylistResult>(this)
@@ -192,7 +195,8 @@ object DownloadUtil {
                     addOption("-R", "1")
                     addOption("--no-playlist")
                     addOption("--socket-timeout", "5")
-                    addOption("--")
+                    // URLs are pre-validated with isValidHttpUrl(); omit "--" so youtubedl-android's
+                    // appended --no-cache-dir / --js-runtimes / --ffmpeg-location flags are parsed.
                 }
             return getVideoInfo(request, taskKey)
         }
@@ -251,6 +255,7 @@ object DownloadUtil {
         val forceIpv4: Boolean,
         val mergeAudioStream: Boolean,
         val mergeToMkv: Boolean,
+        val downloadDanmaku: Boolean = false,
     ) {
         companion object {
             val EMPTY =
@@ -306,6 +311,7 @@ object DownloadUtil {
                     mergeAudioStream = false,
                     mergeToMkv = false,
                     useCustomAudioPreset = false,
+                    downloadDanmaku = false,
                 )
 
             fun createFromPreferences(): DownloadPreferences {
@@ -365,6 +371,7 @@ object DownloadUtil {
                     mergeAudioStream = false,
                     mergeToMkv =
                         (downloadSubtitle && embedSubtitle) || MERGE_OUTPUT_MKV.getBoolean(),
+                    downloadDanmaku = DANMAKU.getBoolean(),
                 )
             }
         }
@@ -449,8 +456,40 @@ object DownloadUtil {
     private fun YoutubeDLRequest.enableAria2c(): YoutubeDLRequest =
         this.addOption("--downloader", "libaria2c.so")
 
+    internal fun isBilibiliSource(url: String?, extractorKey: String? = null): Boolean {
+        if (extractorKey?.contains("bilibili", ignoreCase = true) == true) return true
+        val host =
+            url?.trim()
+                ?.takeIf { it.isNotEmpty() }
+                ?.let { runCatching { URI(it).host?.lowercase() }.getOrNull() }
+                ?: return false
+        return host == "bilibili.com" ||
+            host.endsWith(".bilibili.com") ||
+            host == "b23.tv" ||
+            host.endsWith(".b23.tv")
+    }
+
+    internal fun buildSubtitleLangs(
+        downloadSubtitle: Boolean,
+        subtitleLanguage: String,
+        downloadDanmaku: Boolean,
+    ): String? {
+        if (!downloadSubtitle && !downloadDanmaku) return null
+        if (!downloadSubtitle) return "danmaku"
+        val trimmed = subtitleLanguage.trim()
+        if (!downloadDanmaku) return trimmed.takeIf { it.isNotEmpty() }
+        if (trimmed.isEmpty()) return "danmaku"
+        val tokens = trimmed.split(Regex("[,\\s]+")).filter { it.isNotEmpty() }
+        return if (tokens.any { it.equals("danmaku", ignoreCase = true) }) {
+            trimmed
+        } else {
+            "$trimmed,danmaku"
+        }
+    }
+
     private fun YoutubeDLRequest.addOptionsForVideoDownloads(
-        downloadPreferences: DownloadPreferences
+        downloadPreferences: DownloadPreferences,
+        isBilibili: Boolean = false,
     ): YoutubeDLRequest =
         this.apply {
             downloadPreferences.run {
@@ -464,30 +503,38 @@ object DownloadUtil {
                 } else {
                     applyFormatSorter(this, toFormatSorter())
                 }
-                if (downloadSubtitle) {
-                    if (autoSubtitle) {
+                if (downloadSubtitle || downloadDanmaku) {
+                    if (downloadSubtitle && autoSubtitle) {
                         addOption("--write-auto-subs")
                         if (!autoTranslatedSubtitles) {
                             addOption("--extractor-args", "youtube:skip=translated_subs")
                         }
                     }
-                    subtitleLanguage
-                        .takeIf { it.isNotEmpty() }
-                        ?.let { addOption("--sub-langs", it) }
-                    if (embedSubtitle) {
+                    buildSubtitleLangs(
+                        downloadSubtitle = downloadSubtitle,
+                        subtitleLanguage = subtitleLanguage,
+                        downloadDanmaku = downloadDanmaku,
+                    )?.let { addOption("--sub-langs", it) }
+
+                    // Bilibili danmaku is an XML sidecar that FFmpeg cannot embed into MKV/MP4.
+                    val shouldEmbedSubs =
+                        downloadSubtitle && embedSubtitle && !(isBilibili && downloadDanmaku)
+                    if (shouldEmbedSubs) {
                         addOption("--embed-subs")
-                        if (keepSubtitle) {
+                        if (keepSubtitle || downloadDanmaku) {
                             addOption("--write-subs")
                         }
                     } else {
                         addOption("--write-subs")
                     }
-                    when (convertSubtitle) {
-                        CONVERT_ASS -> addOption("--convert-subs", "ass")
-                        CONVERT_SRT -> addOption("--convert-subs", "srt")
-                        CONVERT_VTT -> addOption("--convert-subs", "vtt")
-                        CONVERT_LRC -> addOption("--convert-subs", "lrc")
-                        else -> {}
+                    if (downloadSubtitle && !(isBilibili && downloadDanmaku)) {
+                        when (convertSubtitle) {
+                            CONVERT_ASS -> addOption("--convert-subs", "ass")
+                            CONVERT_SRT -> addOption("--convert-subs", "srt")
+                            CONVERT_VTT -> addOption("--convert-subs", "vtt")
+                            CONVERT_LRC -> addOption("--convert-subs", "lrc")
+                            else -> {}
+                        }
                     }
                 }
                 if (mergeToMkv) {
@@ -782,7 +829,10 @@ object DownloadUtil {
                     } else {
                         if (privateDirectory) pathBuilder.append(App.privateDownloadDir)
                         else pathBuilder.append(videoDownloadDir)
-                        addOptionsForVideoDownloads(downloadPreferences)
+                        addOptionsForVideoDownloads(
+                            downloadPreferences = downloadPreferences,
+                            isBilibili = isBilibiliSource(url, videoInfo.extractorKey),
+                        )
                     }
                     if (sponsorBlock) {
                         addOption("--sponsorblock-remove", sponsorBlockCategory)
@@ -829,7 +879,8 @@ object DownloadUtil {
                         }
 
                     addOption("-o", outputBuilder.append(output).toString())
-                    addOption("--")
+                    // URLs are pre-validated with isValidHttpUrl(); omit "--" so youtubedl-android's
+                    // appended --no-cache-dir / --js-runtimes / --ffmpeg-location flags are parsed.
 
                     if (BuildConfig.DEBUG) {
                         val cmd = request.buildCommand()
@@ -897,14 +948,20 @@ object DownloadUtil {
                         sdcardUri = sdcardUri,
                         tempPath = context.getSdcardTempDir(videoInfo.id),
                     )
-                    .onSuccess {
+                    .map { paths ->
+                        val mediaPaths =
+                            paths.filterNot {
+                                it.contains(Regex(THUMBNAIL_REGEX, RegexOption.IGNORE_CASE)) ||
+                                    it.contains(Regex(SUBTITLE_REGEX, RegexOption.IGNORE_CASE))
+                            }
                         if (privateMode) {
                             return Result.success(emptyList())
                         } else if (splitByChapter) {
-                            insertSplitChapterIntoHistory(videoInfo, it)
+                            insertSplitChapterIntoHistory(videoInfo, mediaPaths)
                         } else {
-                            insertInfoIntoDownloadHistory(videoInfo, it)
+                            insertInfoIntoDownloadHistory(videoInfo, mediaPaths)
                         }
+                        mediaPaths
                     }
             } else {
                 FileUtil.scanFileToMediaLibraryPostDownload(
@@ -964,7 +1021,8 @@ object DownloadUtil {
                     if (cookies) {
                         enableCookies(userAgentString)
                     }
-                    addOption("--")
+                    // URLs are pre-validated with isValidHttpUrl(); omit "--" so youtubedl-android's
+                    // appended --no-cache-dir / --js-runtimes / --ffmpeg-location flags are parsed.
                 }
             }
 
@@ -1017,7 +1075,8 @@ object DownloadUtil {
                     if (cookies) {
                         enableCookies(userAgentString)
                     }
-                    addOption("--")
+                    // URLs are pre-validated with isValidHttpUrl(); omit "--" so youtubedl-android's
+                    // appended --no-cache-dir / --js-runtimes / --ffmpeg-location flags are parsed.
                 }
 
             onProcessStarted()
