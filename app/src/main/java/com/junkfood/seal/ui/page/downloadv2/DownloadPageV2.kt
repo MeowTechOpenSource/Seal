@@ -103,6 +103,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.junkfood.seal.R
 import com.junkfood.seal.download.DownloaderV2
 import com.junkfood.seal.download.Task
+import com.junkfood.seal.download.deduplicateTasksById
 import com.junkfood.seal.player.PlayerActivity
 import com.junkfood.seal.download.Task.DownloadState
 import com.junkfood.seal.download.Task.DownloadState.Canceled
@@ -361,7 +362,10 @@ fun DownloadPageImplV2(
     var activeFilter by remember { mutableStateOf(Filter.All) }
     val filteredMap by
         remember(activeFilter) {
-            derivedStateOf { taskDownloadStateMap.filter { activeFilter.predict(it.toPair()) } }
+            derivedStateOf {
+                val filtered = taskDownloadStateMap.filter { activeFilter.predict(it.toPair()) }
+                deduplicateTasksById(filtered)
+            }
         }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current

@@ -47,6 +47,63 @@ private const val TAG = "DownloaderV2"
 private const val MAX_CONCURRENCY = 4
 private const val NOTIFICATION_THROTTLE_MS = 400L
 
+internal fun Task.DownloadState.isActive(): Boolean =
+    when (this) {
+        Idle,
+        is FetchingInfo,
+        ReadyWithInfo,
+        is Running -> true
+        is Completed,
+        is Canceled,
+        is Error -> false
+    }
+
+internal fun deduplicateTasksById(tasks: Map<Task, Task.State>): Map<Task, Task.State> {
+    if (tasks.size <= 1) return tasks
+    val byId = LinkedHashMap<String, Pair<Task, Task.State>>(tasks.size)
+    for ((task, state) in tasks) {
+        val existing = byId[task.id]
+        if (existing == null) {
+            byId[task.id] = task to state
+        } else {
+            val (existingTask, existingState) = existing
+            val candidateActive = state.downloadState.isActive()
+            val existingActive = existingState.downloadState.isActive()
+            val shouldReplace =
+                when {
+                    candidateActive != existingActive -> candidateActive
+                    else -> task.timeCreated >= existingTask.timeCreated
+                }
+            if (shouldReplace) {
+                byId[task.id] = task to state
+            }
+        }
+    }
+    return LinkedHashMap<Task, Task.State>(byId.size).apply {
+        for ((task, state) in byId.values) {
+            put(task, state)
+        }
+    }
+}
+
+internal fun enqueueTaskUnique(
+    map: MutableMap<Task, Task.State>,
+    task: Task,
+    state: Task.State,
+    onReplaceExisting: (Task) -> Unit = {},
+): Boolean {
+    val matchingKeys = map.keys.filter { it.id == task.id }
+    if (matchingKeys.any { map[it]?.downloadState?.isActive() == true }) {
+        return false
+    }
+    for (oldTask in matchingKeys) {
+        map.remove(oldTask)
+        onReplaceExisting(oldTask)
+    }
+    map[task] = state
+    return true
+}
+
 interface DownloaderV2 {
     fun getTaskStateMap(): SnapshotStateMap<Task, Task.State>
 
@@ -161,8 +218,9 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                         }
                     state.copy(downloadState = downloadState)
                 }
+        val dedupedTaskList = deduplicateTasksById(taskList)
         withContext(Dispatchers.Main) {
-            taskList.forEach { (task, state) ->
+            dedupedTaskList.forEach { (task, state) ->
                 val fixedState =
                     if (task.type is TypeInfo.CustomCommand && state.downloadState is Canceled) {
                         state.copy(
@@ -175,6 +233,7 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                     } else {
                         state
                     }
+                taskStateMap.keys.filter { it.id == task.id }.forEach { taskStateMap.remove(it) }
                 taskStateMap[task] = fixedState
             }
         }
@@ -190,14 +249,21 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
 
     override fun enqueue(task: Task) {
         scope.launch(Dispatchers.Main.immediate) {
-            taskStateMap[task] =
-                Task.State(Idle, null, Task.ViewState(url = task.url, title = task.url))
+            enqueueTaskUnique(
+                taskStateMap,
+                task,
+                Task.State(Idle, null, Task.ViewState(url = task.url, title = task.url)),
+            ) { oldTask ->
+                NotificationUtil.cancelNotification(oldTask.notificationId)
+            }
         }
     }
 
     override fun enqueue(task: Task, state: Task.State) {
         scope.launch(Dispatchers.Main.immediate) {
-            taskStateMap[task] = state
+            enqueueTaskUnique(taskStateMap, task, state) { oldTask ->
+                NotificationUtil.cancelNotification(oldTask.notificationId)
+            }
         }
     }
 

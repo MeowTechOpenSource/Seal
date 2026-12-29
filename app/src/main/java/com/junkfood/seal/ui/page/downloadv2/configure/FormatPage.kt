@@ -934,7 +934,7 @@ private fun SubtitleSelectionDialog(
                         }
                     }
                     for ((code, formats) in suggestedSubtitlesFiltered) {
-                        item(key = code) {
+                        item(key = "sub_$code") {
                             DialogCheckBoxItem(
                                 modifier = Modifier.animateItem(),
                                 checked = selectedSubtitles.contains(code),
@@ -960,7 +960,7 @@ private fun SubtitleSelectionDialog(
                             )
                         }
                         for ((code, formats) in autoCaptionsFiltered) {
-                            item(key = code) {
+                            item(key = "auto_$code") {
                                 DialogCheckBoxItem(
                                     modifier = Modifier.animateItem(),
                                     checked = selectedAutoCaptions.contains(code),
